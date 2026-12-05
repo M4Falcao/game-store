@@ -323,13 +323,27 @@ def test_flip7_full_simulation_expansions_and_win_condition():
     state, _ = game.handle_action(state, p0, False, "hit", {})
     assert game.get_client_state(state, "tv-screen")["remaining_numbers"]["12"] == 11
 
-    # 2. Second Chance saves p1 from duplicate 7
+    # 2. Second Chance saves p1 from duplicate 7; next duplicate busts and keeps busted_card visible
     state["hands"][p1]["numbers"] = [7]
     state["hands"][p1]["second_chance"] = True
     state["deck"].append({"kind": "number", "value": 7, "label": "7"})
     state, _ = game.handle_action(state, p1, False, "hit", {})
     assert state["hands"][p1]["status"] == "active"
     assert state["hands"][p1]["second_chance"] is False
+    assert state["hands"][p1]["busted_card"] is None
+
+    # Bust test on p2 with duplicate 5 -> busted_card stays on p2's hand!
+    state["turn_index"] = 2
+    state["hands"][p2]["numbers"] = [5]
+    state["deck"].append({"kind": "number", "value": 5, "label": "5"})
+    state, _ = game.handle_action(state, p2, False, "hit", {})
+    assert state["hands"][p2]["status"] == "busted"
+    assert state["hands"][p2]["busted_card"] == 5
+    # Restore p2 to active for remaining expansion checks
+    state["hands"][p2]["status"] = "active"
+    state["hands"][p2]["busted_card"] = None
+    state["hands"][p2]["numbers"] = []
+    state["turn_index"] = 2
 
     # 3. Expansion: Sabotage -5 on p0
     state["deck"].append({"kind": "action", "action": "sabotage_minus5", "label": "Sabotagem -5"})

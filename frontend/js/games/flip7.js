@@ -1,8 +1,16 @@
 window.Flip7GameView = {
   _renderCardChips(hand) {
+    const bustedVal = hand.busted_card;
     const nums = (hand.numbers || [])
-      .map((n) => `<span class="f7-card f7-num">${n}</span>`)
+      .map((n) => {
+        const isDup = bustedVal !== null && bustedVal !== undefined && n === bustedVal;
+        return `<span class="f7-card ${isDup ? "f7-bust" : "f7-num"}">${n}</span>`;
+      })
       .join("");
+    const bustedCardHtml =
+      bustedVal !== null && bustedVal !== undefined
+        ? `<span class="f7-card f7-bust" title="Carta repetida que causou a explosão">💥 ${bustedVal}</span>`
+        : "";
     const muls = (hand.multipliers || [])
       .map((m) => `<span class="f7-card f7-mul">×${m}</span>`)
       .join("");
@@ -13,10 +21,10 @@ window.Flip7GameView = {
       ? `<span class="f7-card f7-shield">🛡 2ª</span>`
       : "";
 
-    if (!nums && !muls && !mods && !sc) {
+    if (!nums && !bustedCardHtml && !muls && !mods && !sc) {
       return `<span class="text-muted mono" style="font-size:0.8rem;">Sem cartas ainda</span>`;
     }
-    return `${nums}${muls}${mods}${sc}`;
+    return `${nums}${bustedCardHtml}${muls}${mods}${sc}`;
   },
 
   _statusBadge(status, isCurrent) {

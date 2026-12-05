@@ -85,6 +85,7 @@ class Flip7Game(BaseGame):
             "modifiers": [],
             "multipliers": [],
             "second_chance": False,
+            "busted_card": None,
             "status": "active",  # active | stayed | frozen | busted | flip7
         }
 
@@ -159,6 +160,9 @@ class Flip7Game(BaseGame):
     def _discard_hand_cards(self, state: dict[str, Any], hand: dict[str, Any]) -> None:
         for n in hand["numbers"]:
             state["discard"].append({"kind": "number", "value": n, "label": str(n)})
+        if hand.get("busted_card") is not None:
+            bc = hand["busted_card"]
+            state["discard"].append({"kind": "number", "value": bc, "label": str(bc)})
         for m in hand["modifiers"]:
             if m == -5:
                 state["discard"].append({"kind": "action", "action": "sabotage_minus5", "label": "Sabotagem -5"})
@@ -223,7 +227,7 @@ class Flip7Game(BaseGame):
                     state["last_event"] = f"🛡 {pname} repetiu {val}, mas usou 2ª Chance e sobreviveu!"
                 else:
                     hand["status"] = "busted"
-                    state["discard"].append(card)
+                    hand["busted_card"] = val
                     state["last_event"] = f"💥 {pname} tirou {val} repetido e ESTOUROU! (0 pts)"
             else:
                 hand["numbers"].append(val)
