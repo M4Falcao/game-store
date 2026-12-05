@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MANGUE // Game Store</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="cyber-bg-grid" aria-hidden="true"></div>
+
+  <!-- Compact HUD Topbar -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-left" id="brand-home" title="Voltar ao Catálogo">
+      <img src="/static/assets/logo.png" onerror="this.onerror=null;this.src='/static/assets/logo.jpg';" alt="Mangue Logo" class="topbar-logo" />
+      <span class="brand-title">MANGUE</span>
+    </div>
+
+    <div class="topbar-right" id="topbar-user" style="display: none;">
+      <div class="user-pill">
+        <span class="status-dot online"></span>
+        <span id="hud-player-name" class="mono">---</span>
+      </div>
+      <button id="btn-show-qr" class="btn btn-ghost btn-sm" title="Mostrar QR Code">QR</button>
+      <button id="btn-back-hub" class="btn btn-ghost btn-sm" style="display: none;">◀ Jogos</button>
+      <button id="btn-switch-user" class="btn btn-ghost btn-sm" title="Trocar jogador">Sair</button>
+    </div>
+  </header>
+
+  <!-- QR Code Modal -->
+  <div id="qr-modal" class="qr-modal" style="display: none;">
+    <div class="qr-modal-card cyber-panel">
+      <h3>Escaneie para entrar</h3>
+      <img id="qr-modal-img" alt="QR Code do site" class="qr-modal-img" />
+      <p id="qr-modal-url" class="mono text-cyan" style="word-break:break-all;font-size:0.82rem;"></p>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:14px;">
+        <button id="btn-copy-url" class="btn btn-primary btn-sm">Copiar Link</button>
+        <button id="btn-close-qr" class="btn btn-ghost btn-sm">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Main App Container -->
+  <main class="app-shell">
+    <!-- VIEW 1: LOGIN -->
+    <section id="view-login" class="view active">
+      <div class="login-card cyber-panel">
+        <div class="login-logo-wrap">
+          <img src="/static/assets/logo.png" onerror="this.onerror=null;this.src='/static/assets/logo.jpg';" alt="Mangue Cyberpunk Logo" class="hero-logo" />
+        </div>
+        <h1 class="glitch-title">MANGUE</h1>
+        <p class="login-desc">Jogos de tabuleiro multiplayer em tempo real.</p>
+
+        <form id="login-form" class="login-form">
+          <input
+            type="text"
+            id="input-player-name"
+            class="cyber-input"
+            placeholder="Seu nome..."
+            maxlength="32"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn btn-primary btn-lg btn-block">
+            ENTRAR ▸
+          </button>
+        </form>
+
+        <p class="login-hint">Se cair, digite o mesmo nome para voltar à partida.</p>
+      </div>
+    </section>
+
+    <!-- VIEW 2: HUB / GAME REPOSITORY -->
+    <section id="view-hub" class="view">
+      <div class="section-header">
+        <h2>Escolha um jogo</h2>
+        <span class="hub-status mono"><span class="status-dot online"></span> Online</span>
+      </div>
+
+      <div id="rejoin-banner" class="rejoin-banner cyber-panel" style="display: none;">
+        <div>
+          <strong class="text-cyan">Partida em andamento</strong>
+          <p id="rejoin-banner-text" class="text-muted"></p>
+        </div>
+        <button id="btn-rejoin-active" class="btn btn-primary btn-sm">Voltar ▸</button>
+      </div>
+
+      <div id="games-grid" class="games-grid"></div>
+    </section>
+
+    <!-- VIEW 3: ROOM (LOBBY + ACTIVE GAME) -->
+    <section id="view-room" class="view">
+      <div id="room-header" class="room-header">
+        <div class="room-header-info">
+          <span id="room-conn-dot" class="status-dot online" title="Conectado"></span>
+          <h2 id="room-title">---</h2>
+          <span id="room-subtitle" class="room-subtitle mono"></span>
+        </div>
+        <div class="room-header-actions">
+          <button id="btn-claim-host" class="btn btn-yellow btn-sm" style="display: none;">Assumir Mestre</button>
+          <button id="btn-end-match" class="btn btn-danger btn-sm" style="display: none;">Encerrar</button>
+        </div>
+      </div>
+
+      <div id="room-stage"></div>
+    </section>
+  </main>
+
+  <script src="/static/js/lobby.js"></script>
+  <script src="/static/js/games/ito.js"></script>
+  <script src="/static/js/games/resistance.js"></script>
+  <script src="/static/js/games/sintonia.js"></script>
+  <script src="/static/js/games/artista_falso.js"></script>
+  <script src="/static/js/games/flip7.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
