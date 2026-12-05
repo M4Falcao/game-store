@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>MANGUE // Game Store</title>
+  <style>
+    :root {
+      --bg: #060914;
+      --cyan: #00f0ff;
+      --magenta: #ff2e93;
+      --text: #e6f1ff;
+      --muted: #8b9bb4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #101936 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 24px;
+      text-align: center;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(12, 18, 38, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 16px;
+      padding: 32px 24px;
+      box-shadow: 0 0 30px rgba(0, 240, 255, 0.12);
+    }
+    h1 {
+      font-size: 1.8rem;
+      letter-spacing: 0.18em;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+    .sub {
+      font-size: 0.85rem;
+      letter-spacing: 0.2em;
+      color: var(--magenta);
+      margin-bottom: 24px;
+    }
+    .status {
+      font-size: 1rem;
+      margin-bottom: 20px;
+      color: var(--text);
+    }
+    .btn {
+      display: inline-block;
+      padding: 14px 28px;
+      border-radius: 10px;
+      background: var(--cyan);
+      color: #050814;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .hidden { display: none; }
+    .hint {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .ts {
+      margin-top: 12px;
+      font-size: 0.72rem;
+      color: rgba(139, 155, 180, 0.65);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>MANGUE</h1>
+    <div class="sub">GAME STORE</div>
+      <p id="status" class="status">Conectando à mesa MANGUE...</p>
+      <a id="open-btn" class="btn" href="https://other-inclusive-recommended-soma.trycloudflare.com">ENTRAR AGORA</a>
+      <p class="hint">Se não redirecionar automaticamente, toque no botão acima.</p>
+    <p id="updated" class="ts">Atualizado: 2026-12-05 23:17:29 UTC</p>
+  </main>
+  <script>
+    (async function () {
+      const fallbackUrl = "https://other-inclusive-recommended-soma.trycloudflare.com";
+      const suffix = window.location.search + window.location.hash;
+      const statusEl = document.getElementById("status");
+      const btnEl = document.getElementById("open-btn");
+
+      function go(url) {
+        if (!url) return false;
+        const finalUrl = url.replace(/\/+$/, "") + suffix;
+        btnEl.href = finalUrl;
+        btnEl.classList.remove("hidden");
+        statusEl.textContent = "Redirecionando para a mesa...";
+        window.location.replace(finalUrl);
+        return true;
+      }
+
+      try {
+        const resp = await fetch("./url.json?t=" + Date.now(), { cache: "no-store" });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.url && go(data.url)) return;
+        }
+      } catch (_) {}
+
+      go(fallbackUrl);
+    })();
+  </script>
+</body>
+</html>
