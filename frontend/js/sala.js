@@ -1396,8 +1396,76 @@
     },
   };
 
+  // ---------------------------------------------------------------- EU NUNCA (leve)
+  const EN_CARDS = [
+    "Eu nunca dormi no meio de um filme.", "Eu nunca comi pizza no café da manhã.", "Eu nunca caí da cama.",
+    "Eu nunca fingi que estava dormindo para não fazer algo.", "Eu nunca cantei alto no chuveiro.", "Eu nunca andei de avião.",
+    "Eu nunca esqueci o nome de alguém logo depois de conhecer.", "Eu nunca tropecei andando na rua.", "Eu nunca chorei vendo desenho.",
+    "Eu nunca comi um doce escondido.", "Eu nunca perdi o celular dentro de casa.", "Eu nunca dancei sozinho no quarto.",
+    "Eu nunca fiz careta numa foto de família.", "Eu nunca entrei na sala errada.", "Eu nunca vi a neve.",
+    "Eu nunca acordei achando que era dia de escola ou trabalho e era feriado.", "Eu nunca queimei uma comida.", "Eu nunca ri numa hora séria.",
+    "Eu nunca falei dormindo.", "Eu nunca tomei banho de chuva.", "Eu nunca montei um quebra-cabeça de mais de 500 peças.",
+    "Eu nunca subi numa árvore.", "Eu nunca esqueci o aniversário de alguém da família.", "Eu nunca andei de cavalo.",
+    "Eu nunca mandei mensagem para a pessoa errada.", "Eu nunca fiquei preso no elevador.", "Eu nunca ganhei um concurso ou sorteio.",
+    "Eu nunca vi um filme de terror até o fim.", "Eu nunca comi algo que caiu no chão.", "Eu nunca fiz um bolo sozinho.",
+    "Eu nunca acampei.", "Eu nunca dei risada até sair refrigerante pelo nariz.", "Eu nunca me vesti de personagem.",
+    "Eu nunca dormi na casa de um amigo.", "Eu nunca joguei videogame até tarde da noite.",
+  ];
+  GAMES.nunca = {
+    id: "nunca",
+    title: "Eu Nunca",
+    tag: "BRINCADEIRA · 3–20",
+    min: 3,
+    scoreLabel: "✋",
+    desc: "Aparece uma frase \"eu nunca...\". Quem já fez levanta a mão e perde um dedo. Versão leve, para a família toda.",
+    howTo: "Cada um começa com <b>5 dedos</b>. Aparece uma frase como <b>eu nunca dormi no meio de um filme</b>. Quem <b>já fez</b> levanta a mão: toque no nome de cada um e conte a história se quiser. Quem já fez perde um dedo. Quem ficar com dedos por último ganha.",
+    defaultOpts: () => ({ dedos: 5 }),
+    optionsHtml(o) { return `<span class="sala-label">Dedos para cada um</span>${chips("dedos", [[3, "3"], [5, "5"], [10, "10"]], o.dedos)}`; },
+    start(players, o) {
+      const lives = {}; players.forEach((p) => { lives[p] = o.dedos; });
+      return { phase: "card", order: players.slice(), lives, deck: shuffle(EN_CARDS), di: 0, did: [], dedos: o.dedos };
+    },
+    view(st, a) {
+      const alive = st.order.filter((n) => st.lives[n] > 0);
+      const hands = (n) => "✋".repeat(Math.min(5, st.lives[n])) + (st.lives[n] > 5 ? `+${st.lives[n] - 5}` : "");
+      if (st.phase === "card" && alive.length > 1) {
+        const card = st.deck[st.di % st.deck.length];
+        return {
+          html: `
+            <div class="sala-box yellow sala-reveal" style="min-height:200px;"><div style="font-size:1.9rem;font-weight:700;line-height:1.15;">${esc(card)}</div></div>
+            <div class="sala-box"><span class="sala-label">Quem já fez? Toque no nome</span>
+              <div class="sala-players">${alive.map((n) => `<button class="sala-player" data-d="${esc(n)}" style="cursor:pointer;${st.did.includes(n) ? "background:var(--ink);color:#fff;" : ""}"><span>${esc(n)}</span><span>${st.did.includes(n) ? "JÁ FIZ" : hands(n)}</span></button>`).join("")}</div></div>
+            <button class="btn btn-primary btn-lg btn-block" data-go>PRÓXIMA FRASE ▸</button>`,
+          bind(el) {
+            el.querySelectorAll("[data-d]").forEach((b) => { b.onclick = () => a.update((s) => { const n = b.dataset.d; s.did = s.did.includes(n) ? s.did.filter((x) => x !== n) : [...s.did, n]; }); });
+            el.querySelector("[data-go]").onclick = () => a.update((s) => {
+              s.did.forEach((n) => { s.lives[n] = Math.max(0, s.lives[n] - 1); });
+              if (s.did.length) beep(500, 0.06);
+              s.did = []; s.di += 1;
+              if (s.order.filter((n) => s.lives[n] > 0).length <= 1) s.phase = "end";
+            });
+          },
+        };
+      }
+      if (!st.scored) {
+        st.scored = true;
+        const best = Math.max(...st.order.map((n) => st.lives[n]));
+        st.order.filter((n) => st.lives[n] === best).forEach((n) => a.addScore("nunca", n, 1));
+      }
+      const best = Math.max(...st.order.map((n) => st.lives[n]));
+      const winners = st.order.filter((n) => st.lives[n] === best);
+      return {
+        html: `
+          <div class="sala-box ink"><span class="sala-label">${best > 0 ? "Quem sobrou com dedos" : "Todo mundo já fez de tudo"}</span><div class="sala-big">${winners.map(esc).join(" e ")}</div></div>
+          <div class="sala-box"><span class="sala-label">Vitórias</span>${scoreTable("nunca", "vit.")}</div>
+          <button class="btn btn-primary btn-lg btn-block" data-again>JOGAR DE NOVO ▸</button>`,
+        bind(el) { el.querySelector("[data-again]").onclick = () => a.set(GAMES.nunca.start(S.players.slice(), S.cur.opts)); },
+      };
+    },
+  };
+
   // ================================================================= API pública
-  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia", "verdade", "testa", "desenha", "conhece"];
+  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia", "verdade", "testa", "desenha", "conhece", "nunca"];
 
   window.Sala = {
     games: ORDER.map((id) => GAMES[id]),
