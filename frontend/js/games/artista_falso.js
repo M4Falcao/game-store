@@ -8,11 +8,11 @@ window.ArtistaFalsoGameView = {
 
     // Dark cyberpunk drawing surface
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#080d1e";
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, w, h);
 
     // Subtle drawing grid
-    ctx.strokeStyle = "rgba(0, 240, 255, 0.05)";
+    ctx.strokeStyle = "rgba(17, 17, 17, 0.06)";
     ctx.lineWidth = 1;
     for (let x = 50; x < w; x += 50) {
       ctx.beginPath();
@@ -32,12 +32,10 @@ window.ArtistaFalsoGameView = {
       const pts = s.points;
       if (!pts || pts.length < 2) continue;
       ctx.save();
-      ctx.strokeStyle = s.color || "#00f0ff";
+      ctx.strokeStyle = s.color || "#111111";
       ctx.lineWidth = 7;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.shadowColor = s.color || "#00f0ff";
-      ctx.shadowBlur = 8;
 
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
@@ -66,7 +64,7 @@ window.ArtistaFalsoGameView = {
     const isVoting = state.phase === "voting";
     const isFinished = state.phase === "finished";
     const drawer = state.current_drawer_id ? playerMap[state.current_drawer_id] : null;
-    const drawerColor = state.current_drawer_id ? state.colors[state.current_drawer_id] : "#00f0ff";
+    const drawerColor = state.current_drawer_id ? state.colors[state.current_drawer_id] : "#111111";
     const isMyTurn = isDrawing && state.current_drawer_id === you.player_id;
     const canDraw = isDrawing && (isMyTurn || isScreen);
 
@@ -81,7 +79,7 @@ window.ArtistaFalsoGameView = {
           </div>
           ${
             isDrawing && drawer
-              ? `<span class="badge mono" style="border-color:${drawerColor};color:${drawerColor};background:rgba(6,9,20,0.8);">
+              ? `<span class="badge mono" style="border-color:${drawerColor};color:${drawerColor};background:#fff;">
                   ✏ VEZ DE ${window.escapeHtml(drawer.name)} (VOLTA ${state.current_lap}/${state.total_laps})
                 </span>`
               : ""
@@ -105,7 +103,7 @@ window.ArtistaFalsoGameView = {
           </div>
           <div style="text-align:right;">
             <span class="color-swatch-pill mono">
-              <span class="color-dot" style="background:${state.my_color};box-shadow:0 0 8px ${state.my_color};"></span>
+              <span class="color-dot" style="background:${state.my_color};"></span>
               SUA COR
             </span>
             <div class="secret-tap-hint" style="margin-top:6px;">${window._artistaHideSecret ? "👁 MOSTRAR" : "🙈 OCULTAR"}</div>
@@ -150,8 +148,8 @@ window.ArtistaFalsoGameView = {
         const isFakeReveal = isFinished && p.id === state.fake_artist_id;
         const voteCount = isFinished ? (state.vote_tally?.[p.id] || 0) : null;
         return `
-          <span class="af-player-chip ${active ? "active" : ""}" style="${active ? `border-color:${col};box-shadow:0 0 12px ${col}55;` : ""}">
-            <span class="color-dot" style="background:${col};box-shadow:0 0 6px ${col};"></span>
+          <span class="af-player-chip ${active ? "active" : ""}" style="${active ? `border-color:${col};` : ""}">
+            <span class="color-dot" style="background:${col};"></span>
             <span>${window.escapeHtml(p.name)}</span>
             ${active ? `<strong style="color:${col};">✏</strong>` : ""}
             ${isFakeReveal ? `<span class="badge badge-pink">FALSO</span>` : ""}
@@ -167,7 +165,7 @@ window.ArtistaFalsoGameView = {
       canvasHeaderHtml = `
         <div class="af-canvas-header">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="color-dot" style="background:${drawerColor};box-shadow:0 0 8px ${drawerColor};"></span>
+            <span class="color-dot" style="background:${drawerColor};"></span>
             <strong>${
               isMyTurn
                 ? "SUA VEZ! Faça 1 único traço contínuo"

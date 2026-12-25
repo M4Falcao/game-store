@@ -5,21 +5,21 @@ from typing import Any
 from backend.games.base import BaseGame, GameError
 
 PLAYER_COLORS: list[str] = [
-    "#00f0ff",  # Electric Cyan
-    "#ff2e93",  # Neon Magenta
-    "#fcee0a",  # Acid Yellow
-    "#00ff9d",  # Cyber Green
-    "#ff7b00",  # Neon Orange
-    "#b967ff",  # Cyber Purple
-    "#ff3b63",  # Laser Red
-    "#38bdf8",  # Sky Neon
-    "#a3e635",  # Lime
-    "#f472b6",  # Hot Pink
-    "#2dd4bf",  # Teal
-    "#fb923c",  # Amber
-    "#818cf8",  # Indigo Glow
-    "#e879f9",  # Fuchsia
-    "#fde047",  # Gold
+    "#1f3dff",  # Azul
+    "#ff2d6f",  # Rosa
+    "#00995a",  # Verde
+    "#ff7b00",  # Laranja
+    "#7a2cff",  # Roxo
+    "#e0261b",  # Vermelho
+    "#0a8fb8",  # Azul-petróleo
+    "#111111",  # Preto
+    "#c99700",  # Mostarda
+    "#d6249f",  # Magenta
+    "#14806f",  # Verde-água
+    "#8a4b14",  # Marrom
+    "#4f5bd5",  # Anil
+    "#6b8e23",  # Oliva
+    "#9b1b30",  # Vinho
 ]
 
 ARTISTA_FALSO_WORDS: list[tuple[str, str]] = [

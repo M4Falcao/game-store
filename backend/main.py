@@ -198,7 +198,7 @@ async def generate_qr(url: str = Query(..., min_length=1, max_length=512)) -> Re
     qr = qrcode.QRCode(border=2, box_size=10)
     qr.add_data(url)
     qr.make(fit=True)
-    img = qr.make_image(fill_color="#00f0ff", back_color="#050814")
+    img = qr.make_image(fill_color="#111111", back_color="#ffffff")
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return Response(content=buf.getvalue(), media_type="image/png")

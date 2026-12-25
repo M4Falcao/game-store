@@ -47,14 +47,14 @@ window.SintoniaGameView = {
       const pos2R = target + 14.5 <= 98 ? labelPos(target + 14.5, r * 0.76) : null;
 
       wedgesHtml = `
-        <path d="${p2}" fill="rgba(255, 46, 147, 0.72)" />
-        <path d="${p3}" fill="rgba(0, 240, 255, 0.82)" />
-        <path d="${p4}" fill="#fcee0a" />
-        <text x="${pos4.x}" y="${pos4.y}" fill="#060914" font-size="14" font-weight="900" font-family="Orbitron, sans-serif" text-anchor="middle" dominant-baseline="middle">4</text>
-        ${pos3L ? `<text x="${pos3L.x}" y="${pos3L.y}" fill="#060914" font-size="12" font-weight="800" font-family="Orbitron, sans-serif" text-anchor="middle" dominant-baseline="middle">3</text>` : ""}
-        ${pos3R ? `<text x="${pos3R.x}" y="${pos3R.y}" fill="#060914" font-size="12" font-weight="800" font-family="Orbitron, sans-serif" text-anchor="middle" dominant-baseline="middle">3</text>` : ""}
-        ${pos2L ? `<text x="${pos2L.x}" y="${pos2L.y}" fill="#ffffff" font-size="11" font-weight="800" font-family="Orbitron, sans-serif" text-anchor="middle" dominant-baseline="middle">2</text>` : ""}
-        ${pos2R ? `<text x="${pos2R.x}" y="${pos2R.y}" fill="#ffffff" font-size="11" font-weight="800" font-family="Orbitron, sans-serif" text-anchor="middle" dominant-baseline="middle">2</text>` : ""}
+        <path d="${p2}" fill="#fff3b0" stroke="#111" stroke-width="2" />
+        <path d="${p3}" fill="#ffd400" stroke="#111" stroke-width="2" />
+        <path d="${p4}" fill="#111" />
+        <text x="${pos4.x}" y="${pos4.y}" fill="#ffffff" font-size="14" font-weight="900" font-family="Space Grotesk, sans-serif" text-anchor="middle" dominant-baseline="middle">4</text>
+        ${pos3L ? `<text x="${pos3L.x}" y="${pos3L.y}" fill="#111" font-size="12" font-weight="800" font-family="Space Grotesk, sans-serif" text-anchor="middle" dominant-baseline="middle">3</text>` : ""}
+        ${pos3R ? `<text x="${pos3R.x}" y="${pos3R.y}" fill="#111" font-size="12" font-weight="800" font-family="Space Grotesk, sans-serif" text-anchor="middle" dominant-baseline="middle">3</text>` : ""}
+        ${pos2L ? `<text x="${pos2L.x}" y="${pos2L.y}" fill="#111" font-size="11" font-weight="800" font-family="Space Grotesk, sans-serif" text-anchor="middle" dominant-baseline="middle">2</text>` : ""}
+        ${pos2R ? `<text x="${pos2R.x}" y="${pos2R.y}" fill="#111" font-size="11" font-weight="800" font-family="Space Grotesk, sans-serif" text-anchor="middle" dominant-baseline="middle">2</text>` : ""}
       `;
     }
 
@@ -66,7 +66,7 @@ window.SintoniaGameView = {
       const y1 = (cy - (r - 8) * Math.sin(rad)).toFixed(1);
       const x2 = (cx + r * Math.cos(rad)).toFixed(1);
       const y2 = (cy - r * Math.sin(rad)).toFixed(1);
-      ticksHtml += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(237,245,255,0.22)" stroke-width="1.5" />`;
+      ticksHtml += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(17,17,17,0.25)" stroke-width="1.5" />`;
     }
 
     let needleHtml = "";
@@ -75,18 +75,18 @@ window.SintoniaGameView = {
       const nx = (cx + (r - 6) * Math.cos(rad)).toFixed(2);
       const ny = (cy - (r - 6) * Math.sin(rad)).toFixed(2);
       needleHtml = `
-        <line id="sintonia-needle-line" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#ff2e93" stroke-width="5" stroke-linecap="round" />
-        <circle id="sintonia-needle-tip" cx="${nx}" cy="${ny}" r="6" fill="#fcee0a" stroke="#060914" stroke-width="2" />
+        <line id="sintonia-needle-line" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#e0261b" stroke-width="6" stroke-linecap="butt" />
+        <circle id="sintonia-needle-tip" cx="${nx}" cy="${ny}" r="6" fill="#e0261b" stroke="#111" stroke-width="2" />
       `;
     }
 
     return `
       <svg id="sintonia-svg" class="sintonia-svg ${interactive ? "interactive" : ""}" viewBox="0 0 400 220" role="img" aria-label="Semicírculo Sintonia">
-        <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z" fill="rgba(13, 20, 38, 0.95)" stroke="rgba(0, 240, 255, 0.45)" stroke-width="2" />
+        <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z" fill="#ffffff" stroke="#111" stroke-width="4" />
         ${wedgesHtml}
         ${ticksHtml}
         ${needleHtml}
-        <circle cx="${cx}" cy="${cy}" r="14" fill="#0f172d" stroke="#00f0ff" stroke-width="3" />
+        <rect x="${cx - 12}" y="${cy - 12}" width="24" height="24" fill="#111" />
       </svg>
     `;
   },
