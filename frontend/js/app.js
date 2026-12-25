@@ -63,7 +63,55 @@
     const topUser = document.getElementById("topbar-user");
     const backBtn = document.getElementById("btn-back-hub");
     topUser.style.display = state.playerId ? "flex" : "none";
-    backBtn.style.display = viewId === "view-room" ? "inline-flex" : "none";
+    backBtn.style.display = viewId === "view-room" || viewId === "view-sala" ? "inline-flex" : "none";
+    if (viewId !== "view-sala" && window.Sala) window.Sala.leave();
+  }
+
+  // ---------------------------------------------------------------- Modo Sala (1 celular)
+  function leaveSala() {
+    try { sessionStorage.removeItem("mangue_in_sala"); } catch (_) {}
+    if (window.Sala) window.Sala.leave();
+    document.getElementById("sala-stage").innerHTML = "";
+    if (state.playerId) {
+      showView("view-hub");
+      connectHub();
+    } else {
+      showSalaHub();
+    }
+  }
+
+  function showSalaHub() {
+    closeHubWs();
+    showView("view-sala");
+    document.getElementById("sala-stage").innerHTML = "";
+    const hub = document.getElementById("sala-hub");
+    hub.style.display = "block";
+    const grid = document.getElementById("sala-grid");
+    grid.innerHTML = window.Sala.cardsHtml();
+    window.Sala.bindCards(grid, openSalaGame);
+  }
+
+  function openSalaGame(gameId) {
+    closeHubWs();
+    try { sessionStorage.setItem("mangue_in_sala", "1"); } catch (_) {}
+    showView("view-sala");
+    document.getElementById("sala-hub").style.display = "none";
+    window.scrollTo(0, 0);
+    window.Sala.open(document.getElementById("sala-stage"), gameId, leaveSala);
+  }
+
+  function renderLocalCards() {
+    const grid = document.getElementById("local-grid");
+    if (!grid || !window.Sala) return;
+    grid.innerHTML = window.Sala.cardsHtml();
+    window.Sala.bindCards(grid, openSalaGame);
+    const banner = document.getElementById("sala-resume-banner");
+    if (window.Sala.hasCurrent()) {
+      banner.style.display = "flex";
+      document.getElementById("sala-resume-text").textContent = `Continuar ${window.Sala.currentTitle()} de onde parou.`;
+    } else {
+      banner.style.display = "none";
+    }
   }
 
   async function login(name, playerId) {
@@ -148,6 +196,7 @@
 
   function connectHub() {
     closeHubWs();
+    renderLocalCards();
     fetch("/api/games")
       .then((r) => r.json())
       .then((d) => renderHubGames(d.games || []))
@@ -298,9 +347,27 @@
     }
   });
 
-  document.getElementById("btn-back-hub").addEventListener("click", goToHub);
+  document.getElementById("btn-back-hub").addEventListener("click", () => {
+    if (document.getElementById("view-sala").classList.contains("active")) {
+      if (window.Sala.hasCurrent() && !confirm("Sair do jogo na sala? Ele fica salvo para continuar depois.")) return;
+      leaveSala();
+      return;
+    }
+    goToHub();
+  });
+  document.getElementById("btn-sala-guest").addEventListener("click", () => {
+    if (window.Sala.hasCurrent()) openSalaGame(null);
+    else showSalaHub();
+  });
+  document.getElementById("btn-sala-back").addEventListener("click", () => {
+    showView(state.playerId ? "view-hub" : "view-login");
+    if (state.playerId) connectHub();
+  });
+  document.getElementById("btn-sala-resume").addEventListener("click", () => openSalaGame(null));
   document.getElementById("brand-home").addEventListener("click", () => {
+    if (window.Sala) window.Sala.leave();
     if (state.playerId) goToHub();
+    else showView("view-login");
   });
 
   document.getElementById("btn-switch-user").addEventListener("click", () => {
@@ -357,6 +424,16 @@
 
   // Auto-login on load if session exists
   async function bootstrap() {
+    let inSala = false;
+    try { inSala = sessionStorage.getItem("mangue_in_sala") === "1"; } catch (_) {}
+    if (inSala && window.Sala && window.Sala.hasCurrent()) {
+      if (state.playerId) {
+        document.getElementById("hud-player-name").textContent = state.playerName;
+      }
+      openSalaGame(null);
+      refreshPublicUrl();
+      return;
+    }
     await refreshPublicUrl();
     if (state.playerId || state.playerName) {
       try {

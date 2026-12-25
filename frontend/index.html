@@ -56,7 +56,7 @@
           <img src="/static/assets/logo.png" onerror="this.onerror=null;this.src='/static/assets/logo.jpg';" alt="Mangue Cyberpunk Logo" class="hero-logo" />
         </div>
         <h1 class="glitch-title">MANGUE</h1>
-        <p class="login-desc">Jogos de tabuleiro multiplayer em tempo real.</p>
+        <p class="login-desc">Jogos de festa para jogar junto: cada um no seu celular ou todo mundo num celular só.</p>
 
         <form id="login-form" class="login-form">
           <input
@@ -74,14 +74,33 @@
         </form>
 
         <p class="login-hint">Se cair, digite o mesmo nome para voltar à partida.</p>
+
+        <div class="login-alt">
+          <p><b>Só um celular na roda?</b> Jogue passando o celular de mão em mão, sem precisar entrar.</p>
+          <button type="button" id="btn-sala-guest" class="btn btn-yellow btn-lg btn-block">JOGAR NA SALA ▸</button>
+        </div>
       </div>
     </section>
 
     <!-- VIEW 2: HUB / GAME REPOSITORY -->
     <section id="view-hub" class="view">
-      <div class="section-header">
-        <h2>Escolha um jogo</h2>
-        <span class="hub-status mono"><span class="status-dot online"></span> Online</span>
+      <div id="sala-resume-banner" class="rejoin-banner cyber-panel" style="display: none;">
+        <div>
+          <strong>Jogo na sala em andamento</strong>
+          <p id="sala-resume-text" class="text-muted"></p>
+        </div>
+        <button id="btn-sala-resume" class="btn btn-yellow btn-sm">Continuar ▸</button>
+      </div>
+
+      <div class="hub-block-title">
+        <h2>Na sala · 1 celular</h2>
+        <span>passa de mão em mão</span>
+      </div>
+      <div id="local-grid" class="games-grid"></div>
+
+      <div class="hub-block-title">
+        <h2>Online · cada um no seu</h2>
+        <span class="hub-status"><span class="status-dot online"></span> online</span>
       </div>
 
       <div id="rejoin-banner" class="rejoin-banner cyber-panel" style="display: none;">
@@ -93,6 +112,18 @@
       </div>
 
       <div id="games-grid" class="games-grid"></div>
+    </section>
+
+    <!-- VIEW: MODO SALA (1 celular) -->
+    <section id="view-sala" class="view">
+      <div id="sala-hub" style="display:none;">
+        <div class="hub-block-title">
+          <h2>Na sala · 1 celular</h2>
+          <button id="btn-sala-back" class="btn btn-ghost btn-sm">◀ Início</button>
+        </div>
+        <div id="sala-grid" class="games-grid"></div>
+      </div>
+      <div id="sala-stage"></div>
     </section>
 
     <!-- VIEW 3: ROOM (LOBBY + ACTIVE GAME) -->
@@ -113,6 +144,8 @@
     </section>
   </main>
 
+  <script src="/static/js/sala_content.js"></script>
+  <script src="/static/js/sala.js"></script>
   <script src="/static/js/lobby.js"></script>
   <script src="/static/js/games/ito.js"></script>
   <script src="/static/js/games/resistance.js"></script>
