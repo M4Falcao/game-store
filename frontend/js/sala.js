@@ -1190,8 +1190,79 @@
     },
   };
 
+  // ---------------------------------------------------------------- NA TESTA
+  GAMES.testa = {
+    id: "testa",
+    title: "Na Testa",
+    tag: "ADIVINHA · 2–20",
+    min: 2,
+    desc: "Coloque o celular na testa sem olhar. A roda dá dicas e você tenta adivinhar o máximo de palavras em um minuto.",
+    howTo: "Na sua vez, segure o celular na testa com a tela virada para a roda. Todos dão dicas (sem falar a palavra) e você tenta adivinhar. Sem olhar, toque na <b>metade de baixo</b> da tela quando acertar e na <b>metade de cima</b> para passar. Cada acerto vale 1 ponto.",
+    defaultOpts: () => ({ cats: Object.keys(C().impostor), tempo: 60 }),
+    multiOpts: ["cats"],
+    optionsHtml(o) {
+      return `<span class="sala-label">Categorias</span>${chips("cats", Object.keys(C().impostor).map((c) => [c, c]), o.cats, true)}
+        <span class="sala-label">Tempo por vez</span>${chips("tempo", [[45, "45s"], [60, "60s"], [90, "90s"]], o.tempo)}`;
+    },
+    start(players, o) {
+      const deck = shuffle(o.cats.flatMap((c) => C().impostor[c].map((w) => [c, w])));
+      return { phase: "handoff", order: shuffle(players), turn: 0, deck, di: 0, tempo: o.tempo };
+    },
+    view(st, a) {
+      const name = st.order[st.turn % st.order.length];
+      if (st.phase === "handoff") {
+        return {
+          html: `
+            <div class="sala-box ink sala-reveal">
+              <span class="sala-label">Vez de</span><div class="sala-big">${esc(name)}</div>
+              <p class="sala-hint">Coloque o celular na testa, com a tela virada para a roda. Quem dá dica não pode falar a palavra.</p>
+            </div>
+            <button class="btn btn-primary btn-lg btn-block" data-go>VALENDO! ▸</button>`,
+          bind(el) { el.querySelector("[data-go]").onclick = () => a.update((s) => { s.phase = "play"; s.endAt = Date.now() + s.tempo * 1000; s.got = []; s.skipped = []; }); },
+        };
+      }
+      if (st.phase === "play") {
+        const [cat, word] = st.deck[st.di % st.deck.length];
+        return {
+          html: `
+            <div style="position:relative;">
+              <div class="sala-box red" data-skip style="min-height:150px;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-bottom:0;">
+                <div style="text-align:center;"><div class="sala-label">TOQUE AQUI PARA PASSAR</div><div class="sala-timer" data-t style="font-size:2.2rem;">${fmtTime(st.endAt - Date.now())}</div></div>
+              </div>
+              <div class="sala-box sala-reveal" style="min-height:200px;margin:0;border-top:0;">
+                <span class="sala-label">${esc(cat)}</span>
+                <div class="sala-big" style="font-size:3rem;">${esc(word)}</div>
+              </div>
+              <div class="sala-box" data-hit style="min-height:150px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:var(--green);color:#fff;border-top:0;">
+                <div style="text-align:center;"><div class="sala-big" style="font-size:2rem;">ACERTOU ✓</div><div class="sala-label">${st.got.length} acerto(s)</div></div>
+              </div>
+            </div>`,
+          bind(el) {
+            el.querySelector("[data-hit]").onclick = () => a.update((s) => { s.got.push(s.deck[s.di % s.deck.length][1]); s.di += 1; beep(1200, 0.06); buzz(60); });
+            el.querySelector("[data-skip]").onclick = () => a.update((s) => { s.skipped.push(s.deck[s.di % s.deck.length][1]); s.di += 1; beep(300, 0.05); });
+            a.every(200, () => {
+              const ms = st.endAt - Date.now();
+              const t = el.querySelector("[data-t]");
+              if (t) t.textContent = fmtTime(ms);
+              if (ms <= 0) { a.stopTick(); beep(250, 0.5, 0.25); buzz(400); a.update((s) => { a.addScore("testa", name, s.got.length); s.phase = "end"; }); }
+            });
+          },
+        };
+      }
+      return {
+        html: `
+          <div class="sala-box ink"><span class="sala-label">Tempo! ${esc(name)} acertou</span><div class="sala-huge">${st.got.length}</div>
+            <p style="margin-top:8px;">${st.got.map(esc).join(" · ") || "Nenhuma desta vez."}</p>
+            ${st.skipped.length ? `<p class="sala-hint">Passou: ${st.skipped.map(esc).join(" · ")}</p>` : ""}</div>
+          <div class="sala-box"><span class="sala-label">Placar</span>${scoreTable("testa")}</div>
+          <button class="btn btn-primary btn-lg btn-block" data-go>PRÓXIMA PESSOA ▸</button>`,
+        bind(el) { el.querySelector("[data-go]").onclick = () => a.update((s) => { s.turn += 1; s.phase = "handoff"; }); },
+      };
+    },
+  };
+
   // ================================================================= API pública
-  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia", "verdade"];
+  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia", "verdade", "testa"];
 
   window.Sala = {
     games: ORDER.map((id) => GAMES[id]),
