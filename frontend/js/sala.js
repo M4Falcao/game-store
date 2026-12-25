@@ -1338,8 +1338,66 @@
     },
   };
 
+  // ---------------------------------------------------------------- QUEM CONHECE QUEM?
+  const QC_QUESTIONS = [
+    "Qual é a comida favorita de {n}?", "Qual é a cor favorita de {n}?", "Qual animal {n} teria de estimação?",
+    "Qual é o desenho ou filme favorito de {n}?", "O que {n} mais gosta de fazer no fim de semana?", "Qual sobremesa {n} escolheria?",
+    "Qual é o maior medo de {n}?", "Para onde {n} mais quer viajar?", "Qual superpoder {n} escolheria?",
+    "Qual é a música que {n} mais canta?", "Qual esporte {n} mais gosta?", "O que {n} pediria numa lanchonete?",
+    "Qual é a fruta favorita de {n}?", "O que {n} queria ser quando crescesse?", "Qual é a mania mais engraçada de {n}?",
+    "Café da manhã dos sonhos de {n}?", "Qual presente deixaria {n} mais feliz?", "Qual é a matéria ou assunto favorito de {n}?",
+    "{n} prefere praia ou campo?", "{n} prefere doce ou salgado?", "{n} prefere acordar cedo ou dormir até tarde?",
+    "Qual é o lugar da casa favorito de {n}?", "Qual brincadeira {n} mais gostava de criança?", "Qual programa de TV {n} não perde?",
+    "Qual é o prato que {n} cozinha (ou queria cozinhar)?", "Que bicho {n} acha mais fofo?", "Qual é a estação do ano favorita de {n}?",
+    "Qual seria o nome do restaurante de {n}?", "Qual comida {n} não come de jeito nenhum?", "Qual é o personagem favorito de {n}?",
+  ];
+  GAMES.conhece = {
+    id: "conhece",
+    title: "Quem Conhece Quem?",
+    tag: "PERGUNTAS · 3–20",
+    min: 3,
+    desc: "Perguntas sobre alguém da roda. Todo mundo chuta a resposta e a própria pessoa diz quem acertou.",
+    howTo: "Em cada rodada, aparece uma pergunta sobre alguém, como <b>qual é a comida favorita da Ana?</b>. A Ana pensa na resposta, os outros chutam em voz alta e depois ela revela e marca quem acertou. Cada acerto vale 1 ponto.",
+    defaultOpts: () => ({}),
+    start(players) { return { phase: "q", order: shuffle(players), turn: 0, used: [], q: pick(QC_QUESTIONS), right: [] }; },
+    view(st, a) {
+      const name = st.order[st.turn % st.order.length];
+      const q = st.q.replace("{n}", name);
+      if (st.phase === "q") {
+        return {
+          html: `
+            <div class="sala-box ink"><span class="sala-label">Pergunta sobre ${esc(name)}</span><div style="font-size:1.8rem;font-weight:700;line-height:1.15;">${esc(q)}</div></div>
+            <p class="sala-hint" style="margin-bottom:12px;">${esc(name)} pensa na resposta. Os outros falam o chute em voz alta, um de cada vez.</p>
+            <div class="sala-row" style="margin-bottom:10px;"><button class="btn btn-ghost" data-swap>Outra pergunta</button></div>
+            <button class="btn btn-primary btn-lg btn-block" data-go>${esc(name).toUpperCase()} REVELA ▸</button>`,
+          bind(el) {
+            el.querySelector("[data-swap]").onclick = () => a.update((s) => { const pool = QC_QUESTIONS.filter((x) => !s.used.includes(x) && x !== s.q); s.q = pick(pool.length ? pool : QC_QUESTIONS); });
+            el.querySelector("[data-go]").onclick = () => a.update((s) => { s.phase = "mark"; s.right = []; });
+          },
+        };
+      }
+      return {
+        html: `
+          <div class="sala-box yellow"><span class="sala-label">${esc(q)}</span><p style="font-weight:600;">${esc(name)}, toque em quem acertou.</p></div>
+          <div class="sala-chips" style="margin-bottom:14px;">${st.order.filter((n) => n !== name).map((n) => `<button class="sala-chip ${st.right.includes(n) ? "on" : ""}" data-r="${esc(n)}" style="font-size:1.05rem;padding:12px 14px;">${esc(n)}</button>`).join("")}</div>
+          <button class="btn btn-primary btn-lg btn-block" data-go>${st.right.length ? `CONFIRMAR (${st.right.length}) ▸` : "NINGUÉM ACERTOU ▸"}</button>
+          <div class="sala-box" style="margin-top:16px;"><span class="sala-label">Placar</span>${scoreTable("conhece")}</div>`,
+        bind(el) {
+          el.querySelectorAll("[data-r]").forEach((b) => { b.onclick = () => a.update((s) => { const n = b.dataset.r; s.right = s.right.includes(n) ? s.right.filter((x) => x !== n) : [...s.right, n]; }); });
+          el.querySelector("[data-go]").onclick = () => a.update((s) => {
+            s.right.forEach((n) => a.addScore("conhece", n, 1));
+            if (s.right.length) beep(1000, 0.06);
+            s.used.push(s.q); s.turn += 1;
+            const pool = QC_QUESTIONS.filter((x) => !s.used.includes(x));
+            s.q = pick(pool.length ? pool : QC_QUESTIONS); s.phase = "q";
+          });
+        },
+      };
+    },
+  };
+
   // ================================================================= API pública
-  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia", "verdade", "testa", "desenha"];
+  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia", "verdade", "testa", "desenha", "conhece"];
 
   window.Sala = {
     games: ORDER.map((id) => GAMES[id]),
