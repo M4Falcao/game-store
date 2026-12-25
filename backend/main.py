@@ -1,5 +1,7 @@
 import io
 import json
+import os
+import re
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -553,6 +555,19 @@ async def _handle_room_message(room_id: str, player_id: str, msg_type: str, msg:
     await _broadcast_hub_update()
 
 
+# Versão dos arquivos do site: muda a cada deploy para o celular não usar JS/CSS antigos do cache.
+ASSET_VERSION = (os.getenv("RAILWAY_GIT_COMMIT_SHA") or uuid.uuid4().hex)[:12]
+
+
+@app.middleware("http")
+async def no_stale_cache(request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 # Mount static frontend files
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
@@ -563,4 +578,6 @@ async def serve_index():
     index_path = FRONTEND_DIR / "index.html"
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="Frontend não encontrado.")
-    return FileResponse(str(index_path))
+    html = index_path.read_text(encoding="utf-8")
+    html = re.sub(r'(/static/[^"?]+\.(?:js|css))"', rf'\1?v={ASSET_VERSION}"', html)
+    return Response(content=html, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})

@@ -459,3 +459,9 @@ def test_local_mode_content_endpoint():
         assert all(len(w) == 2 for w in data["artista_words"])
         # Static files for the local mode are served
         assert client.get("/static/js/sala.js").status_code == 200
+        # Arquivos do site não ficam presos no cache do celular
+        index = client.get("/")
+        assert index.headers["cache-control"] == "no-cache"
+        assert "/static/js/sala.js?v=" in index.text
+        assert "/static/js/app.js?v=" in index.text
+        assert client.get("/static/js/app.js").headers["cache-control"] == "no-cache"
