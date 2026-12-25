@@ -959,8 +959,144 @@
     },
   };
 
+
+  // ---------------------------------------------------------------- 7. ARTISTA FALSO NA SALA
+  const AF_COLORS = ["#1f3dff", "#ff2d6f", "#00995a", "#ff7b00", "#7a2cff", "#e0261b", "#0a8fb8", "#111111", "#c99700", "#d6249f", "#14806f", "#8a4b14"];
+  function drawStrokes(canvas, strokes) {
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (const s of strokes) {
+      if (!s.p || s.p.length < 2) continue;
+      ctx.strokeStyle = s.c; ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(s.p[0][0], s.p[0][1]);
+      for (let i = 1; i < s.p.length; i++) ctx.lineTo(s.p[i][0], s.p[i][1]);
+      ctx.stroke();
+    }
+  }
+  GAMES.artista = {
+    id: "artista",
+    title: "Artista Falso na Sala",
+    tag: "DESENHO · 3–12",
+    min: 3,
+    desc: "Todos desenham juntos a mesma palavra secreta, um traço por vez, no mesmo celular. Só o artista falso não sabe o que está desenhando.",
+    howTo: "Cada um espia a palavra secreta, menos o <b>artista falso</b>, que só vê a categoria. Depois o celular passa de mão em mão e cada um faz <b>um único traço</b> no desenho, em duas voltas. No fim, votem em quem é o falso. Se pegarem, ele pode chutar a palavra para roubar a vitória.",
+    defaultOpts: () => ({ voltas: 2 }),
+    optionsHtml(o) { return `<span class="sala-label">Voltas de traços</span>${chips("voltas", [[1, "1"], [2, "2"], [3, "3"]], o.voltas)}`; },
+    async start(players, o) {
+      const rc = await loadRemote();
+      const words = rc.artista_words && rc.artista_words.length ? rc.artista_words : Object.entries(C().impostor).flatMap(([c, ws]) => ws.map((w) => [c, w]));
+      const [cat, word] = pick(words);
+      const colors = {};
+      players.forEach((p, i) => { colors[p] = AF_COLORS[i % AF_COLORS.length]; });
+      return { phase: "reveal", cat, word, impostors: [pick(players)], order: players.slice(), i: 0, shown: false, colors, strokes: [], turn: 0, voltas: o.voltas, pending: null };
+    },
+    view(st, a) {
+      if (st.phase === "reveal") {
+        const name = st.order[st.i];
+        const fake = st.impostors.includes(name);
+        return passView({
+          name, idx: st.i, total: st.order.length, revealed: st.shown,
+          onReveal: () => a.update((s) => { s.shown = true; }),
+          secretHtml: fake
+            ? `<span class="sala-label">Você é</span><div class="sala-big" style="color:var(--red)">O ARTISTA FALSO</div><p>Categoria: <b>${esc(st.cat)}</b></p><p class="sala-hint">Desenhe algo que pareça certo.</p>`
+            : `<span class="sala-label">Categoria: ${esc(st.cat)}</span><div class="sala-big">${esc(st.word)}</div><p class="sala-hint">Seu traço é <b style="color:${st.colors[name]}">desta cor</b>. Ajude sem entregar demais.</p>`,
+          onNext: () => a.update((s) => { s.shown = false; s.i += 1; if (s.i >= s.order.length) { s.phase = "draw"; s.drawShown = false; } }),
+        });
+      }
+      if (st.phase === "draw") {
+        const total = st.order.length * st.voltas;
+        const name = st.order[st.turn % st.order.length];
+        if (!st.drawShown) {
+          return passView({ name, idx: st.turn, total, revealed: false, onReveal: () => a.update((s) => { s.drawShown = true; s.pending = null; }) });
+        }
+        return {
+          html: `
+            <div class="sala-box" style="padding:12px;">
+              <span class="sala-label"><span style="display:inline-block;width:12px;height:12px;background:${st.colors[name]};"></span> ${esc(name)} · faça 1 traço sem tirar o dedo · ${st.turn + 1}/${total}</span>
+              <canvas data-cv width="600" height="420" style="width:100%;height:auto;border:3px solid #111;touch-action:none;display:block;background:#fff;"></canvas>
+            </div>
+            <div class="sala-row">
+              <button class="btn btn-ghost btn-lg" data-undo ${st.pending ? "" : "disabled"}>Desfazer</button>
+              <button class="btn btn-primary btn-lg" data-ok ${st.pending ? "" : "disabled"} style="flex:2;">CONFIRMAR TRAÇO ▸</button>
+            </div>`,
+          bind(el) {
+            const cv = el.querySelector("[data-cv]");
+            const all = () => (st.pending ? [...st.strokes, st.pending] : st.strokes);
+            drawStrokes(cv, all());
+            let cur = null;
+            const pos = (e) => {
+              const r = cv.getBoundingClientRect();
+              return [Math.round(((e.clientX - r.left) / r.width) * cv.width), Math.round(((e.clientY - r.top) / r.height) * cv.height)];
+            };
+            cv.onpointerdown = (e) => {
+              if (st.pending) return;
+              cv.setPointerCapture(e.pointerId);
+              cur = { c: st.colors[name], p: [pos(e)] };
+            };
+            cv.onpointermove = (e) => { if (!cur) return; cur.p.push(pos(e)); drawStrokes(cv, [...st.strokes, cur]); };
+            cv.onpointerup = () => {
+              if (!cur) return;
+              if (cur.p.length > 1) a.update((s) => { s.pending = cur; });
+              cur = null;
+            };
+            el.querySelector("[data-undo]").onclick = () => a.update((s) => { s.pending = null; });
+            el.querySelector("[data-ok]").onclick = () => a.update((s) => {
+              s.strokes.push(s.pending); s.pending = null; s.turn += 1; s.drawShown = false;
+              if (s.turn >= s.order.length * s.voltas) { s.phase = "vote"; s.voted = []; }
+            });
+          },
+        };
+      }
+      if (st.phase === "vote") {
+        return {
+          html: `
+            <div class="sala-box" style="padding:12px;"><span class="sala-label">O desenho final</span>
+              <canvas data-cv width="600" height="420" style="width:100%;height:auto;border:3px solid #111;display:block;"></canvas></div>
+            <div class="sala-box"><span class="sala-label">Quem é o artista falso? Toque em quem a roda escolheu</span>
+              <div class="sala-chips">${st.order.map((n) => `<button class="sala-chip ${st.voted.includes(n) ? "on" : ""}" data-v="${esc(n)}" style="font-size:1.05rem;padding:12px 14px;"><span style="display:inline-block;width:10px;height:10px;background:${st.colors[n]};margin-right:6px;"></span>${esc(n)}</button>`).join("")}</div></div>
+            <button class="btn btn-primary btn-lg btn-block" data-go ${st.voted.length ? "" : "disabled"}>REVELAR ▸</button>`,
+          bind(el) {
+            drawStrokes(el.querySelector("[data-cv]"), st.strokes);
+            el.querySelectorAll("[data-v]").forEach((b) => { b.onclick = () => a.update((s) => { s.voted = [b.dataset.v]; }); });
+            el.querySelector("[data-go]").onclick = () => a.update((s) => {
+              const caught = s.impostors.includes(s.voted[0]);
+              s.phase = caught ? "guess" : "result";
+              if (!caught) s.winner = "impostor";
+            });
+          },
+        };
+      }
+      if (st.phase === "guess") {
+        return GAMES.impostor.view(st, a);
+      }
+      if (!st.scored) {
+        st.scored = true;
+        if (st.winner === "grupo") st.order.filter((n) => !st.impostors.includes(n)).forEach((n) => a.addScore("artista", n, 1));
+        else st.impostors.forEach((n) => a.addScore("artista", n, 2));
+      }
+      const groupWon = st.winner === "grupo";
+      return {
+        html: `
+          <div class="sala-box" style="padding:12px;"><canvas data-cv width="600" height="420" style="width:100%;height:auto;border:3px solid #111;display:block;"></canvas></div>
+          <div class="sala-box ${groupWon ? "" : "red"}">
+            <span class="sala-label">${groupWon ? "Vitória do grupo" : "Vitória do artista falso"}</span>
+            <div class="sala-big">${groupWon ? "PEGARAM!" : "ENGANOU TODO MUNDO!"}</div>
+            <p style="margin-top:8px;">Artista falso: <b>${esc(st.impostors[0])}</b> · Palavra: <b>${esc(st.word)}</b></p>
+          </div>
+          <div class="sala-box"><span class="sala-label">Placar</span>${scoreTable("artista")}</div>
+          <button class="btn btn-primary btn-lg btn-block" data-again>NOVA RODADA ▸</button>`,
+        bind(el) {
+          drawStrokes(el.querySelector("[data-cv]"), st.strokes);
+          el.querySelector("[data-again]").onclick = async () => a.set(await GAMES.artista.start(S.players.slice(), S.cur.opts));
+        },
+      };
+    },
+  };
+
   // ================================================================= API pública
-  const ORDER = ["impostor", "batata", "mimica", "provavel", "ito", "sintonia"];
+  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia"];
 
   window.Sala = {
     games: ORDER.map((id) => GAMES[id]),
