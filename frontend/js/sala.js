@@ -1095,8 +1095,103 @@
     },
   };
 
+  // ---------------------------------------------------------------- VERDADE OU DESAFIO (família)
+  const VD_TRUTHS = [
+    "Qual foi a coisa mais engraçada que já te aconteceu?", "Qual comida você comeria todo dia sem enjoar?",
+    "Se pudesse ter um superpoder, qual seria?", "Qual foi o melhor presente que você já ganhou?",
+    "Qual é seu desenho ou filme favorito de todos os tempos?", "Quem desta roda te faz rir mais?",
+    "Qual foi o maior mico que você já pagou?", "Se fosse um animal, qual seria e por quê?",
+    "Qual música você canta no chuveiro?", "Qual é o seu maior medo bobo?",
+    "Se ganhasse um milhão, qual a primeira coisa que compraria?", "Qual foi a viagem mais legal que você já fez?",
+    "Qual é a sua mania mais estranha?", "O que você queria ser quando era criança?",
+    "Qual é o apelido mais engraçado que já te deram?", "Qual foi o sonho mais maluco que você lembra?",
+    "Qual comida você odeia e ninguém acredita?", "Se pudesse jantar com qualquer pessoa do mundo, quem seria?",
+    "Qual foi a última vez que você chorou de rir?", "Qual é a sua lembrança favorita com alguém desta roda?",
+    "Que talento escondido você tem?", "Qual regra de casa você quebraria se pudesse?",
+    "Qual foi a maior bronca que você já levou?", "Que lugar do mundo você mais quer conhecer?",
+    "Qual é a coisa mais corajosa que você já fez?", "Que mentirinha você já contou para escapar de algo?",
+    "Qual personagem você gostaria de ser por um dia?", "O que te deixa de mau humor na hora?",
+    "Qual foi o melhor dia da sua vida até agora?", "Se pudesse mudar seu nome, qual escolheria?",
+  ];
+  const VD_DARES = [
+    "Imite um animal por 10 segundos e a roda adivinha qual é.", "Fale o alfabeto de trás para frente até a letra M.",
+    "Dance sem música por 15 segundos.", "Fale como um robô até sua próxima vez.",
+    "Faça a sua melhor careta e segure por 5 segundos.", "Cante o refrão de uma música que todo mundo conhece.",
+    "Conte uma piada. Se ninguém rir, conte outra.", "Imite alguém desta roda e deixe adivinharem quem é.",
+    "Faça 10 polichinelos.", "Fique numa perna só até sua próxima vez de jogar.",
+    "Diga um trava-língua três vezes rápido: o rato roeu a roupa do rei de Roma.", "Faça uma pose de estátua e não se mexa por 20 segundos.",
+    "Dê um elogio sincero para cada pessoa da roda.", "Narre o que está acontecendo na sala como num jogo de futebol, por 20 segundos.",
+    "Ande pela sala como um pinguim.", "Fale só cantando até a próxima rodada.",
+    "Faça um discurso de 20 segundos sobre a sua comida favorita.", "Desenhe algo no ar e a roda tenta adivinhar.",
+    "Imite um apresentador de jornal dando uma notícia sobre a família.", "Tente fazer todo mundo rir em 30 segundos.",
+    "Fale três coisas boas sobre a pessoa à sua direita.", "Faça a dança da galinha.",
+    "Diga 5 frutas em 10 segundos.", "Faça barulho de 3 animais diferentes seguidos.",
+    "Fale com sotaque diferente até a sua próxima vez.", "Dê um abraço em grupo puxado por você.",
+    "Conte até 20 pulando os números que têm 3.", "Faça a sua melhor imitação de um super-herói chegando.",
+    "Equilibre um objeto (sem quebrar!) na cabeça por 10 segundos.", "Invente uma música de 4 versos sobre quem está à sua esquerda.",
+  ];
+  GAMES.verdade = {
+    id: "verdade",
+    title: "Verdade ou Desafio",
+    tag: "BRINCADEIRA · 2–20",
+    min: 2,
+    desc: "Na sua vez, escolha verdade ou desafio. Perguntas e desafios leves, para criança e adulto jogarem juntos.",
+    howTo: "Na sua vez, escolha <b>VERDADE</b> (responde uma pergunta) ou <b>DESAFIO</b> (faz uma tarefa engraçada). Quem cumpre ganha 1 ponto. Pode passar, mas aí não pontua. Tudo é leve, pensado para a família toda.",
+    defaultOpts: () => ({ modo: "ambos" }),
+    optionsHtml(o) { return `<span class="sala-label">Cartas</span>${chips("modo", [["ambos", "Verdade e desafio"], ["verdade", "Só verdade"], ["desafio", "Só desafio"]], o.modo)}`; },
+    start(players, o) {
+      return { phase: "choose", order: shuffle(players), turn: 0, modo: o.modo, card: null, kind: null, usedT: [], usedD: [] };
+    },
+    view(st, a) {
+      const name = st.order[st.turn % st.order.length];
+      const draw = (s, kind) => {
+        const deck = kind === "verdade" ? VD_TRUTHS : VD_DARES;
+        const used = kind === "verdade" ? s.usedT : s.usedD;
+        let pool = deck.filter((c) => !used.includes(c));
+        if (!pool.length) { used.length = 0; pool = deck; }
+        s.card = pick(pool); used.push(s.card); s.kind = kind; s.phase = "card";
+      };
+      if (st.phase === "choose") {
+        const opts = st.modo === "ambos" ? ["verdade", "desafio"] : [st.modo];
+        return {
+          html: `
+            <div class="sala-box ink sala-reveal" style="min-height:200px;">
+              <span class="sala-label">Vez de</span><div class="sala-big">${esc(name)}</div>
+            </div>
+            <div class="sala-stack">
+              ${opts.map((k) => `<button class="btn ${k === "verdade" ? "btn-primary" : "btn-pink"} btn-lg btn-block" data-k="${k}" style="min-height:72px;font-size:1.2rem;">${k === "verdade" ? "VERDADE" : "DESAFIO"}</button>`).join("")}
+              ${opts.length > 1 ? `<button class="btn btn-ghost btn-block" data-k="sorte">Deixa a sorte escolher</button>` : ""}
+            </div>`,
+          bind(el) {
+            el.querySelectorAll("[data-k]").forEach((b) => {
+              b.onclick = () => a.update((s) => { const k = b.dataset.k === "sorte" ? pick(["verdade", "desafio"]) : b.dataset.k; draw(s, k); });
+            });
+          },
+        };
+      }
+      return {
+        html: `
+          <div class="sala-box ${st.kind === "verdade" ? "" : "yellow"} sala-reveal" style="min-height:260px;">
+            <span class="sala-label">${esc(name)} · ${st.kind === "verdade" ? "Verdade" : "Desafio"}</span>
+            <div style="font-size:1.7rem;font-weight:700;line-height:1.2;">${esc(st.card)}</div>
+          </div>
+          <div class="sala-row" style="margin-bottom:10px;">
+            <button class="btn btn-ghost btn-lg" data-pass>Passou</button>
+            <button class="btn btn-green btn-lg" data-ok style="flex:2;">CUMPRIU +1</button>
+          </div>
+          <button class="btn btn-ghost btn-block" data-other>Trocar carta</button>`,
+        bind(el) {
+          const next = (s) => { s.turn += 1; s.phase = "choose"; s.card = null; };
+          el.querySelector("[data-ok]").onclick = () => a.update((s) => { a.addScore("verdade", name, 1); beep(1000, 0.05); next(s); });
+          el.querySelector("[data-pass]").onclick = () => a.update(next);
+          el.querySelector("[data-other]").onclick = () => a.update((s) => draw(s, s.kind));
+        },
+      };
+    },
+  };
+
   // ================================================================= API pública
-  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia"];
+  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia", "verdade"];
 
   window.Sala = {
     games: ORDER.map((id) => GAMES[id]),
