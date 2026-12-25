@@ -1261,8 +1261,85 @@
     },
   };
 
+  // ---------------------------------------------------------------- DESENHA AÍ
+  const DA_WORDS = ["Casa", "Sol", "Gato", "Bicicleta", "Árvore", "Peixe", "Bolo de aniversário", "Avião", "Óculos", "Guarda-chuva",
+    "Sorvete", "Foguete", "Castelo", "Dinossauro", "Coração", "Montanha", "Carro", "Flor", "Chapéu", "Lua",
+    "Cachorro", "Pizza", "Barco", "Violão", "Relógio", "Borboleta", "Tartaruga", "Cobra", "Banana", "Estrela",
+    "Coqueiro", "Bola de futebol", "Robô", "Fantasma", "Arco-íris", "Pipa", "Sapato", "Tesoura", "Chave", "Escova de dente",
+    "Pinguim", "Girafa", "Caracol", "Nuvem de chuva", "Ponte", "Trem", "Abacaxi", "Coroa", "Livro", "Telefone"];
+  GAMES.desenha = {
+    id: "desenha",
+    title: "Desenha Aí",
+    tag: "DESENHO · 3–20",
+    min: 3,
+    desc: "Uma pessoa desenha a palavra secreta no celular e a roda tenta adivinhar antes do tempo acabar.",
+    howTo: "Na sua vez, só você vê a palavra. Desenhe no celular e mostre para a roda, sem letras nem números. Quem adivinhar primeiro ganha 1 ponto, e quem desenhou também. O tempo é de um minuto.",
+    defaultOpts: () => ({ tempo: 60 }),
+    optionsHtml(o) { return `<span class="sala-label">Tempo para desenhar</span>${chips("tempo", [[45, "45s"], [60, "60s"], [90, "90s"]], o.tempo)}`; },
+    start(players, o) { return { phase: "handoff", order: shuffle(players), turn: 0, deck: shuffle(DA_WORDS), di: 0, tempo: o.tempo, shown: false, strokes: [] }; },
+    view(st, a) {
+      const name = st.order[st.turn % st.order.length];
+      const word = st.deck[st.di % st.deck.length];
+      if (st.phase === "handoff") {
+        if (!st.shown) return passView({ name, idx: st.turn % st.order.length, total: st.order.length, revealed: false, onReveal: () => a.update((s) => { s.shown = true; }) });
+        return {
+          html: `
+            <div class="sala-box sala-reveal" style="min-height:220px;"><span class="sala-label">${esc(name)}, desenhe</span><div class="sala-big">${esc(word)}</div>
+              <p class="sala-hint">Nada de letras ou números.</p></div>
+            <div class="sala-row" style="margin-bottom:10px;"><button class="btn btn-ghost" data-swap>Outra palavra</button></div>
+            <button class="btn btn-primary btn-lg btn-block" data-go>COMEÇAR A DESENHAR ▸</button>`,
+          bind(el) {
+            el.querySelector("[data-swap]").onclick = () => a.update((s) => { s.di += 1; });
+            el.querySelector("[data-go]").onclick = () => a.update((s) => { s.phase = "draw"; s.endAt = Date.now() + s.tempo * 1000; s.strokes = []; });
+          },
+        };
+      }
+      if (st.phase === "draw") {
+        return {
+          html: `
+            <div class="sala-row" style="align-items:center;margin-bottom:10px;"><div class="sala-timer" data-t style="font-size:2.4rem;text-align:left;flex:1;">${fmtTime(st.endAt - Date.now())}</div>
+              <button class="btn btn-ghost btn-sm" data-clear>Limpar</button></div>
+            <canvas data-cv width="600" height="600" style="width:100%;height:auto;border:3px solid #111;touch-action:none;display:block;background:#fff;margin-bottom:12px;"></canvas>
+            <button class="btn btn-green btn-lg btn-block" data-got>ALGUÉM ACERTOU! ▸</button>`,
+          bind(el) {
+            const cv = el.querySelector("[data-cv]");
+            drawStrokes(cv, st.strokes);
+            let cur = null;
+            const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * cv.width), Math.round(((e.clientY - r.top) / r.height) * cv.height)]; };
+            cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); cur = { c: "#111111", p: [pos(e)] }; st.strokes.push(cur); };
+            cv.onpointermove = (e) => { if (!cur) return; cur.p.push(pos(e)); drawStrokes(cv, st.strokes); };
+            cv.onpointerup = () => { cur = null; save(); };
+            el.querySelector("[data-clear]").onclick = () => { st.strokes = []; drawStrokes(cv, st.strokes); save(); };
+            el.querySelector("[data-got]").onclick = () => a.update((s) => { s.phase = "who"; });
+            a.every(200, () => {
+              const ms = st.endAt - Date.now();
+              const t = el.querySelector("[data-t]");
+              if (t) t.textContent = fmtTime(ms);
+              if (ms <= 0) { a.stopTick(); beep(250, 0.5, 0.25); buzz(400); a.update((s) => { s.phase = "who"; s.timeout = true; }); }
+            });
+          },
+        };
+      }
+      if (st.phase === "who") {
+        return {
+          html: `
+            <div class="sala-box ${st.timeout ? "red" : "yellow"}"><span class="sala-label">${st.timeout ? "Tempo esgotado!" : "Quem acertou?"}</span>
+              <div class="sala-big">${esc(word)}</div></div>
+            <div class="sala-chips" style="margin-bottom:14px;">${st.order.filter((n) => n !== name).map((n) => `<button class="sala-chip" data-w="${esc(n)}" style="font-size:1.05rem;padding:12px 14px;">${esc(n)}</button>`).join("")}</div>
+            <button class="btn btn-ghost btn-block" data-none>Ninguém acertou</button>`,
+          bind(el) {
+            const next = (s) => { s.turn += 1; s.di += 1; s.phase = "handoff"; s.shown = false; s.timeout = false; };
+            el.querySelectorAll("[data-w]").forEach((b) => { b.onclick = () => a.update((s) => { a.addScore("desenha", b.dataset.w, 1); a.addScore("desenha", name, 1); beep(1100, 0.08); next(s); }); });
+            el.querySelector("[data-none]").onclick = () => a.update(next);
+          },
+        };
+      }
+      return { html: "", bind() {} };
+    },
+  };
+
   // ================================================================= API pública
-  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia", "verdade", "testa"];
+  const ORDER = ["impostor", "artista", "batata", "mimica", "provavel", "ito", "sintonia", "verdade", "testa", "desenha"];
 
   window.Sala = {
     games: ORDER.map((id) => GAMES[id]),
