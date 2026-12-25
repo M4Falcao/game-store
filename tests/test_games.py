@@ -447,3 +447,15 @@ def test_api_catalog_qr_and_login_persistence():
         persisted = client.get(f"/api/rooms/ito?player_id={p1['player_id']}").json()
         assert persisted["match"]["state"]["ordered_ids"] == [p1["player_id"]]
         assert persisted["match"]["state"]["my_number"] == m1["match"]["state"]["my_number"]
+
+
+def test_local_mode_content_endpoint():
+    with TestClient(app) as client:
+        res = client.get("/api/local/content")
+        assert res.status_code == 200
+        data = res.json()
+        assert len(data["ito_themes"]) >= 10
+        assert all(len(p) == 2 for p in data["sintonia_pairs"])
+        assert all(len(w) == 2 for w in data["artista_words"])
+        # Static files for the local mode are served
+        assert client.get("/static/js/sala.js").status_code == 200

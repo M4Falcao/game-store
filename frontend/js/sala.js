@@ -731,8 +731,236 @@
     },
   };
 
+  // ---------------------------------------------------------------- 5. ITO NA SALA
+  GAMES.ito = {
+    id: "ito",
+    title: "ITO na Sala",
+    tag: "COOPERATIVO · 2–10",
+    min: 2,
+    scoreLabel: "vit.",
+    desc: "O ITO de sempre num celular só: cada um espia seu número, todos dão pistas pelo tema e montam a fila do menor para o maior.",
+    howTo: "Cada pessoa espia um número secreto de 1 a 100. Pelo tema da rodada, cada um fala algo que represente seu número (ex.: tema <b>comidas</b>, número alto = comida incrível). Depois, a roda monta a fila do menor para o maior no celular e revela.",
+    defaultOpts: () => ({}),
+    async start(players) {
+      const rc = await loadRemote();
+      const nums = shuffle(Array.from({ length: 100 }, (_, i) => i + 1)).slice(0, players.length);
+      const secret = {};
+      players.forEach((p, i) => { secret[p] = nums[i]; });
+      return { phase: "theme", theme: pick(rc.ito_themes), themes: rc.ito_themes, order: players.slice(), secret, i: 0, shown: false, line: [] };
+    },
+    view(st, a) {
+      if (st.phase === "theme") {
+        return {
+          html: `
+            <div class="sala-box yellow"><span class="sala-label">Tema</span><div style="font-size:1.5rem;font-weight:700;">${esc(st.theme)}</div></div>
+            <div class="sala-row" style="margin-bottom:10px;"><button class="btn btn-ghost" data-swap>Outro tema</button></div>
+            <button class="btn btn-primary btn-lg btn-block" data-go>DISTRIBUIR NÚMEROS ▸</button>`,
+          bind(el) {
+            el.querySelector("[data-swap]").onclick = () => a.update((s) => { s.theme = pick(s.themes); });
+            el.querySelector("[data-go]").onclick = () => a.update((s) => { s.phase = "peek"; });
+          },
+        };
+      }
+      if (st.phase === "peek") {
+        const name = st.order[st.i];
+        return passView({
+          name, idx: st.i, total: st.order.length, revealed: st.shown,
+          onReveal: () => a.update((s) => { s.shown = true; }),
+          secretHtml: `<span class="sala-label">Seu número</span><div class="sala-huge">${st.secret[name]}</div><p class="sala-hint">${esc(st.theme)}</p>`,
+          onNext: () => a.update((s) => { s.shown = false; s.i += 1; if (s.i >= s.order.length) s.phase = "build"; }),
+        });
+      }
+      if (st.phase === "build") {
+        const left = st.order.filter((n) => !st.line.includes(n));
+        return {
+          html: `
+            <div class="sala-box yellow" style="padding:12px 18px;"><span class="sala-label">Tema</span><b>${esc(st.theme)}</b></div>
+            <div class="sala-box"><span class="sala-label">Toque em ordem, do MENOR para o MAIOR</span>
+              <div class="sala-chips">${left.map((n) => `<button class="sala-chip" data-add="${esc(n)}" style="font-size:1.05rem;padding:12px 14px;">${esc(n)}</button>`).join("") || `<span class="sala-hint">Todos na fila.</span>`}</div></div>
+            <div class="sala-order" style="margin-bottom:16px;">
+              ${st.line.map((n, i) => `<div class="sala-order-item"><span class="n">${i + 1}</span><span class="grow">${esc(n)}</span><button class="sala-chip" data-rm="${esc(n)}">×</button></div>`).join("")}
+            </div>
+            <button class="btn btn-primary btn-lg btn-block" data-go ${left.length ? "disabled" : ""}>REVELAR ▸</button>`,
+          bind(el) {
+            el.querySelectorAll("[data-add]").forEach((b) => { b.onclick = () => a.update((s) => { s.line.push(b.dataset.add); }); });
+            el.querySelectorAll("[data-rm]").forEach((b) => { b.onclick = () => a.update((s) => { s.line = s.line.filter((x) => x !== b.dataset.rm); }); });
+            el.querySelector("[data-go]").onclick = () => a.update((s) => { s.phase = "reveal"; s.rev = 0; });
+          },
+        };
+      }
+      const ok = st.line.every((n, i) => i === 0 || st.secret[st.line[i - 1]] < st.secret[n]);
+      const allShown = st.rev >= st.line.length;
+      if (allShown && !st.scored) {
+        st.scored = true;
+        if (ok) st.order.forEach((n) => a.addScore("ito", n, 1));
+      }
+      return {
+        html: `
+          <div class="sala-order" style="margin-bottom:16px;">
+            ${st.line.map((n, i) => {
+              const shown = i < st.rev;
+              const bad = shown && i > 0 && st.secret[st.line[i - 1]] > st.secret[n];
+              return `<div class="sala-order-item ${shown ? (bad ? "bad" : "ok") : ""}"><span class="n">${i + 1}</span><span class="grow">${esc(n)}</span><b class="mono" style="font-size:1.3rem;">${shown ? st.secret[n] : "?"}</b></div>`;
+            }).join("")}
+          </div>
+          ${allShown ? `<div class="sala-box ${ok ? "ink" : "red"}"><div class="sala-big">${ok ? "SINTONIA PERFEITA!" : "QUASE!"}</div><p style="margin-top:6px;">${ok ? "A fila ficou toda em ordem." : "Alguém ficou fora do lugar."}</p></div>
+            <button class="btn btn-primary btn-lg btn-block" data-again>NOVA RODADA ▸</button>`
+            : `<button class="btn btn-primary btn-lg btn-block" data-next>REVELAR PRÓXIMO ▸</button>
+               <button class="btn btn-ghost btn-block" style="margin-top:10px;" data-all>Revelar todos</button>`}`,
+        bind(el) {
+          const n = el.querySelector("[data-next]");
+          if (n) n.onclick = () => a.update((s) => { s.rev += 1; beep(700, 0.04, 0.06); });
+          const all = el.querySelector("[data-all]");
+          if (all) all.onclick = () => a.update((s) => { s.rev = s.line.length; });
+          const ag = el.querySelector("[data-again]");
+          if (ag) ag.onclick = async () => a.set(await GAMES.ito.start(S.players.slice(), {}));
+        },
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- 6. SINTONIA NA SALA
+  function dialSvg(value, target, showTarget) {
+    // value e target de 0 a 100; 0 = esquerda, 100 = direita
+    const cx = 150, cy = 150, r = 130;
+    const pt = (v, rr) => {
+      const ang = Math.PI - (v / 100) * Math.PI;
+      return [cx + rr * Math.cos(ang), cy - rr * Math.sin(ang)];
+    };
+    const wedge = (a0, a1, color) => {
+      const [x0, y0] = pt(Math.max(0, a0), r);
+      const [x1, y1] = pt(Math.min(100, a1), r);
+      return `<path d="M${cx},${cy} L${x0},${y0} A${r},${r} 0 0 1 ${x1},${y1} Z" fill="${color}" stroke="#111" stroke-width="2"/>`;
+    };
+    let zones = "";
+    if (showTarget) {
+      zones += wedge(target - 18, target + 18, "#fff3b0");
+      zones += wedge(target - 11, target + 11, "#ffd400");
+      zones += wedge(target - 4, target + 4, "#111");
+    }
+    const [px, py] = pt(value, r - 8);
+    return `
+      <svg class="sala-dial" viewBox="0 0 300 165" data-dial>
+        <path d="M${cx - r},${cy} A${r},${r} 0 0 1 ${cx + r},${cy} Z" fill="#fff" stroke="#111" stroke-width="4"/>
+        ${zones}
+        ${value != null ? `<line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="#e0261b" stroke-width="7"/><rect x="${cx - 9}" y="${cy - 9}" width="18" height="18" fill="#111"/>` : ""}
+      </svg>`;
+  }
+  const sintoniaPts = (v, t) => { const d = Math.abs(v - t); return d <= 4 ? 4 : d <= 11 ? 3 : d <= 18 ? 2 : 0; };
+
+  GAMES.sintonia = {
+    id: "sintonia",
+    title: "Sintonia na Sala",
+    tag: "COOPERATIVO · 2–20",
+    min: 2,
+    desc: "Um vê o alvo escondido na escala e dá uma dica; a roda gira o ponteiro no celular e tenta acertar o centro.",
+    howTo: "Em cada rodada, uma pessoa (o <b>Psíquico</b>) vê onde está o alvo entre dois extremos, como <b>Frio ↔ Quente</b>, e dá uma dica em voz alta (ex.: <b>café</b>). A roda arrasta o ponteiro até onde acha que está o alvo. Centro vale 4, perto vale 3, borda vale 2.",
+    defaultOpts: () => ({ rodadas: 7 }),
+    optionsHtml(o) { return `<span class="sala-label">Rodadas</span>${chips("rodadas", [[5, "5"], [7, "7"], [10, "10"]], o.rodadas)}`; },
+    async start(players, o) {
+      const rc = await loadRemote();
+      const pairs = shuffle(rc.sintonia_pairs);
+      return { phase: "handoff", order: shuffle(players), round: 0, rounds: o.rodadas, pairs, total: 0, history: [], ...GAMES.sintonia.newRound() };
+    },
+    newRound() { return { target: 10 + Math.floor(Math.random() * 81), value: 50, shown: false }; },
+    view(st, a) {
+      const pair = st.pairs[st.round % st.pairs.length];
+      const psychic = st.order[st.round % st.order.length];
+      const ends = `<div class="sala-row" style="justify-content:space-between;font-weight:700;margin-top:6px;"><span>◀ ${esc(pair[0])}</span><span>${esc(pair[1])} ▶</span></div>`;
+      const head = `<div class="sala-row" style="margin-bottom:12px;"><div class="sala-box" style="flex:1;margin:0;padding:10px 14px;"><span class="sala-label">Rodada</span><b>${st.round + 1}/${st.rounds}</b></div><div class="sala-box" style="flex:1;margin:0;padding:10px 14px;"><span class="sala-label">Pontos</span><b>${st.total}</b></div></div>`;
+      if (st.phase === "handoff") {
+        if (!st.shown) return passView({ name: psychic, idx: st.round, total: st.rounds, revealed: false, onReveal: () => a.update((s) => { s.shown = true; }) });
+        return {
+          html: `${head}
+            <div class="sala-box"><span class="sala-label">${esc(psychic)}, você é o Psíquico. O alvo está aqui:</span>${dialSvg(null, st.target, true)}${ends}</div>
+            <p class="sala-hint" style="margin-bottom:12px;">Pense numa dica que fique nesse ponto entre os dois extremos.</p>
+            <button class="btn btn-primary btn-lg btn-block" data-go>ESCONDER E DAR A DICA ▸</button>`,
+          bind(el) { el.querySelector("[data-go]").onclick = () => a.update((s) => { s.phase = "guess"; s.shown = false; }); },
+        };
+      }
+      if (st.phase === "guess") {
+        return {
+          html: `${head}
+            <div class="sala-box"><span class="sala-label">Dica de ${esc(psychic)}. Arrastem o ponteiro</span>${dialSvg(st.value, st.target, false)}${ends}
+              <input type="range" min="0" max="100" value="${st.value}" class="cyber-slider" data-range style="width:100%;margin-top:12px;accent-color:#111;" />
+              <div class="sala-row" style="margin-top:10px;"><button class="btn btn-ghost" data-fine="-1">◀ 1</button><button class="btn btn-ghost" data-fine="1">1 ▶</button></div>
+            </div>
+            <button class="btn btn-primary btn-lg btn-block" data-go>TRAVAR E REVELAR ▸</button>`,
+          bind(el) {
+            const redraw = () => {
+              const box = el.querySelector("[data-dial]");
+              box.outerHTML = dialSvg(st.value, st.target, false);
+              bindDrag();
+              el.querySelector("[data-range]").value = st.value;
+            };
+            const bindDrag = () => {
+              const svg = el.querySelector("[data-dial]");
+              const setFrom = (ev) => {
+                const rect = svg.getBoundingClientRect();
+                const p = ev.touches ? ev.touches[0] : ev;
+                const x = ((p.clientX - rect.left) / rect.width) * 300 - 150;
+                const y = 150 - ((p.clientY - rect.top) / rect.height) * 165;
+                let ang = Math.atan2(Math.max(0, y), x);
+                st.value = Math.round(((Math.PI - ang) / Math.PI) * 100);
+                st.value = Math.min(100, Math.max(0, st.value));
+                redraw();
+              };
+              let drag = false;
+              svg.onpointerdown = (e) => { drag = true; setFrom(e); };
+              svg.onpointermove = (e) => { if (drag) setFrom(e); };
+              svg.onpointerup = () => { drag = false; save(); };
+              svg.onpointerleave = () => { drag = false; };
+            };
+            bindDrag();
+            el.querySelector("[data-range]").oninput = (e) => { st.value = Number(e.target.value); redraw(); };
+            el.querySelectorAll("[data-fine]").forEach((b) => { b.onclick = () => { st.value = Math.min(100, Math.max(0, st.value + Number(b.dataset.fine))); redraw(); save(); }; });
+            el.querySelector("[data-go]").onclick = () => a.update((s) => {
+              const p = sintoniaPts(s.value, s.target);
+              s.total += p;
+              s.history.push(p);
+              s.phase = "reveal";
+              beep(p >= 3 ? 1100 : 400, 0.15);
+            });
+          },
+        };
+      }
+      if (st.phase === "reveal") {
+        const p = st.history[st.history.length - 1];
+        const last = st.round + 1 >= st.rounds;
+        return {
+          html: `${head}
+            <div class="sala-box">${dialSvg(st.value, st.target, true)}${ends}</div>
+            <div class="sala-box ${p >= 3 ? "ink" : p ? "yellow" : "red"}"><div class="sala-big">+${p} ${p === 4 ? "NA MOSCA!" : p === 3 ? "PERTINHO!" : p === 2 ? "QUASE" : "LONGE"}</div></div>
+            <button class="btn btn-primary btn-lg btn-block" data-go>${last ? "VER RESULTADO ▸" : "PRÓXIMA RODADA ▸"}</button>`,
+          bind(el) {
+            el.querySelector("[data-go]").onclick = () => a.update((s) => {
+              if (s.round + 1 >= s.rounds) { s.phase = "final"; return; }
+              s.round += 1;
+              Object.assign(s, GAMES.sintonia.newRound());
+              s.phase = "handoff";
+            });
+          },
+        };
+      }
+      const max = st.rounds * 4;
+      const pct = st.total / max;
+      return {
+        html: `
+          <div class="sala-box ink"><span class="sala-label">Resultado da roda</span>
+            <div class="sala-huge">${st.total}<span style="font-size:1.5rem;"> / ${max}</span></div>
+            <p style="margin-top:8px;">${pct >= 0.75 ? "Telepatia total. Vocês são uma mente só!" : pct >= 0.5 ? "Boa sintonia!" : pct >= 0.3 ? "Dá para melhorar a conexão." : "Cada um numa frequência diferente."}</p></div>
+          <button class="btn btn-primary btn-lg btn-block" data-again>JOGAR DE NOVO ▸</button>
+          <button class="btn btn-ghost btn-block" style="margin-top:10px;" data-setup>Mudar jogadores ou opções</button>`,
+        bind(el) {
+          el.querySelector("[data-again]").onclick = async () => a.set(await GAMES.sintonia.start(S.players.slice(), S.cur.opts));
+          el.querySelector("[data-setup]").onclick = () => a.end();
+        },
+      };
+    },
+  };
+
   // ================================================================= API pública
-  const ORDER = ["impostor", "batata", "mimica", "provavel"];
+  const ORDER = ["impostor", "batata", "mimica", "provavel", "ito", "sintonia"];
 
   window.Sala = {
     games: ORDER.map((id) => GAMES[id]),
@@ -767,5 +995,6 @@
     // usado pelos testes
     _games: GAMES,
     _state: S,
+    _pts: sintoniaPts,
   };
 })();

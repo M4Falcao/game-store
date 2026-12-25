@@ -168,6 +168,20 @@ async def list_games() -> dict[str, Any]:
     return {"games": await _build_games_catalog()}
 
 
+@app.get("/api/local/content")
+async def local_content() -> dict[str, Any]:
+    """Conteúdo dos jogos para o Modo Sala (um celular só, roda no navegador)."""
+    from backend.games.artista_falso import ARTISTA_FALSO_WORDS
+    from backend.games.ito import ITO_THEMES
+    from backend.games.sintonia import SINTONIA_PAIRS
+
+    return {
+        "ito_themes": list(ITO_THEMES),
+        "sintonia_pairs": [list(p) for p in SINTONIA_PAIRS],
+        "artista_words": [list(w) for w in ARTISTA_FALSO_WORDS],
+    }
+
+
 def _read_public_url() -> str | None:
     root = FRONTEND_DIR.parent
     # 1. Check PUBLIC_URL in .env (for fixed Cloudflare domains)
