@@ -1,10 +1,13 @@
 (function () {
   const STORAGE_ID = "mangue_player_id";
   const STORAGE_NAME = "mangue_player_name";
+  const STORAGE_AVATAR = "mangue_player_avatar";
+  const AVATARS = ["🦊", "🐙", "🦖", "🧙", "🤖", "🐸", "🦁", "🐱", "🦄", "🐼", "🐝", "👻"];
 
   const state = {
     playerId: localStorage.getItem(STORAGE_ID) || null,
     playerName: localStorage.getItem(STORAGE_NAME) || "",
+    playerAvatar: localStorage.getItem(STORAGE_AVATAR) || "🦊",
     activeRoomId: null,
     currentRoomId: null,
     publicUrl: null,
@@ -13,6 +16,25 @@
     roomReconnectTimer: null,
     lastRoomData: null,
   };
+
+  function renderAvatarPicker() {
+    const picker = document.getElementById("avatar-picker");
+    if (!picker) return;
+    picker.innerHTML = AVATARS.map(
+      (av) => `
+        <button type="button" class="avatar-opt ${state.playerAvatar === av ? "selected" : ""}" data-avatar="${av}" title="Peão ${av}">
+          ${av}
+        </button>
+      `
+    ).join("");
+    picker.querySelectorAll("[data-avatar]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.playerAvatar = btn.dataset.avatar;
+        localStorage.setItem(STORAGE_AVATAR, state.playerAvatar);
+        renderAvatarPicker();
+      });
+    });
+  }
 
   async function refreshPublicUrl() {
     try {
@@ -51,9 +73,23 @@
     el.className = `toast ${isError ? "error" : ""}`;
     el.textContent = message;
     container.appendChild(el);
+    if (isError && window.MangueFX) {
+      window.MangueFX.revealErr();
+      window.MangueFX.shake(el);
+    }
     setTimeout(() => {
       el.remove();
     }, 4000);
+  }
+
+  function closeMobileMenu() {
+    const topbar = document.getElementById("topbar");
+    const menuBtn = document.getElementById("btn-mobile-menu");
+    if (topbar) topbar.classList.remove("menu-open");
+    if (menuBtn) {
+      menuBtn.textContent = "☰";
+      menuBtn.setAttribute("aria-expanded", "false");
+    }
   }
 
   function showView(viewId) {
@@ -61,9 +97,16 @@
     document.getElementById(viewId).classList.add("active");
 
     const topUser = document.getElementById("topbar-user");
+    const topActions = document.getElementById("topbar-actions");
     const backBtn = document.getElementById("btn-back-hub");
-    topUser.style.display = state.playerId ? "flex" : "none";
+    const loggedIn = Boolean(state.playerId);
+    topUser.style.display = loggedIn ? "flex" : "none";
+    if (topActions) {
+      topActions.style.display = loggedIn ? "flex" : "none";
+      topActions.classList.toggle("is-hidden", !loggedIn);
+    }
     backBtn.style.display = viewId === "view-room" || viewId === "view-sala" ? "inline-flex" : "none";
+    closeMobileMenu();
     if (viewId !== "view-sala" && window.Sala) window.Sala.leave();
   }
 
@@ -118,7 +161,11 @@
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: name || "", player_id: playerId || null }),
+      body: JSON.stringify({
+        name: name || "",
+        player_id: playerId || null,
+        avatar: state.playerAvatar || "🦊",
+      }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -127,45 +174,66 @@
     const data = await res.json();
     state.playerId = data.player_id;
     state.playerName = data.name;
+    state.playerAvatar = data.avatar || state.playerAvatar || "🦊";
     state.activeRoomId = data.active_room_id;
 
     localStorage.setItem(STORAGE_ID, data.player_id);
     localStorage.setItem(STORAGE_NAME, data.name);
+    localStorage.setItem(STORAGE_AVATAR, state.playerAvatar);
     document.getElementById("hud-player-name").textContent = data.name;
+    const avEl = document.getElementById("hud-player-avatar");
+    if (avEl) avEl.textContent = state.playerAvatar;
     return data;
   }
 
   function renderHubGames(games) {
     const grid = document.getElementById("games-grid");
+    const themeByGame = {
+      ito: { accent: "game-accent-yellow", btn: "btn-primary" },
+      resistance: { accent: "game-accent-pink", btn: "btn-pink" },
+      sintonia: { accent: "game-accent-blue", btn: "btn-blue" },
+      artista_falso: { accent: "game-accent-purple", btn: "btn-purple" },
+      flip7: { accent: "game-accent-green", btn: "btn-green" },
+      imagem_acao: { accent: "game-accent-yellow", btn: "btn-primary" },
+      onde_estamos: { accent: "game-accent-pink", btn: "btn-pink" },
+      parlamento: { accent: "game-accent-pink", btn: "btn-pink" },
+      sueca: { accent: "game-accent-yellow", btn: "btn-primary" },
+      placar: { accent: "game-accent-orange", btn: "btn-primary" },
+      caixa_mesa: { accent: "game-accent-blue", btn: "btn-blue" },
+    };
+
     grid.innerHTML = games
       .map((g) => {
-        const isPink = g.game_type === "resistance";
+        const theme = themeByGame[g.game_type] || { accent: "game-accent-yellow", btn: "btn-primary" };
         const statusBadge = g.has_active_match
           ? `<span class="badge badge-yellow">⚡ EM PARTIDA (${g.match_players_count})</span>`
           : `<span class="badge badge-green">● LOBBY ABERTO</span>`;
 
         return `
-          <article class="cyber-panel game-card ${isPink ? "accent-pink" : ""}">
-            <div>
-              <div class="game-card-top">
-                <div>
-                  <span class="eyebrow mono">${window.escapeHtml(g.subtitle)}</span>
-                  <h3>${window.escapeHtml(g.title)}</h3>
+          <article class="cyber-panel game-card ${theme.accent}">
+            <div class="game-card-band" aria-hidden="true"></div>
+            <div class="game-card-body">
+              <div>
+                <div class="game-card-top">
+                  <div>
+                    <span class="eyebrow mono">${window.escapeHtml(g.subtitle)}</span>
+                    <h3>${window.escapeHtml(g.title)}</h3>
+                  </div>
+                  ${statusBadge}
                 </div>
-                ${statusBadge}
+                <p class="text-muted" style="margin-top:10px;">${window.escapeHtml(g.description)}</p>
               </div>
-              <p class="text-muted" style="margin-top:10px;">${window.escapeHtml(g.description)}</p>
-            </div>
 
-            <div>
-              <div class="game-card-stats mono" style="margin-bottom:14px;">
-                <span>👥 ${g.online_count} online na sala</span>
-                <span>• ${g.min_players}–${g.max_players} jogadores</span>
-                ${g.host_name ? `<span>• Mestre: ${window.escapeHtml(g.host_name)}</span>` : ""}
+              <div>
+                <div class="game-card-stats mono" style="margin-bottom:14px;">
+                  <span>👥 ${g.online_count} online na sala</span>
+                  <span>• ${g.min_players}–${g.max_players} jogadores</span>
+                  ${g.host_name ? `<span>• Mestre: ${window.escapeHtml(g.host_name)}</span>` : ""}
+                </div>
+                <button class="btn ${theme.btn} btn-block" data-enter-room="${g.room_id}">
+                  ENTRAR NA MESA ▸
+                </button>
               </div>
-              <button class="btn ${isPink ? "btn-pink" : "btn-primary"} btn-block" data-enter-room="${g.room_id}">
-                ENTRAR NA MESA ▸
-              </button>
             </div>
           </article>
         `;
@@ -274,6 +342,18 @@
       window.ArtistaFalsoGameView.render(stage, data, sendRoomMsg);
     } else if (room.game.game_type === "flip7") {
       window.Flip7GameView.render(stage, data, sendRoomMsg);
+    } else if (room.game.game_type === "imagem_acao") {
+      window.ImagemAcaoGameView.render(stage, data, sendRoomMsg);
+    } else if (room.game.game_type === "onde_estamos") {
+      window.OndeEstamosGameView.render(stage, data, sendRoomMsg);
+    } else if (room.game.game_type === "parlamento") {
+      window.ParlamentoGameView.render(stage, data, sendRoomMsg);
+    } else if (room.game.game_type === "sueca") {
+      window.SuecaGameView.render(stage, data, sendRoomMsg);
+    } else if (room.game.game_type === "placar") {
+      window.PlacarGameView.render(stage, data, sendRoomMsg);
+    } else if (room.game.game_type === "caixa_mesa") {
+      window.CaixaMesaGameView.render(stage, data, sendRoomMsg);
     }
   }
 
@@ -301,6 +381,14 @@
         const msg = JSON.parse(ev.data);
         if (msg.type === "room_state") {
           renderRoom(msg);
+        } else if (msg.type === "reaction") {
+          if (window.MangueFX) {
+            window.MangueFX.spawnReaction(msg.emoji, msg.sender_name, msg.sender_avatar);
+          }
+        } else if (msg.type === "soundboard") {
+          if (window.MangueFX) {
+            window.MangueFX.playSoundboard(msg.sound_id, msg.sender_name, msg.sender_avatar);
+          }
         } else if (msg.type === "error") {
           showToast(msg.message || "Ação inválida.", true);
         }
@@ -422,13 +510,167 @@
     }
   });
 
+  // --- Reaction & Soundboard Dock ---
+  document.querySelectorAll("[data-react]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sendRoomMsg({ type: "reaction", emoji: btn.dataset.react });
+    });
+  });
+
+  const sbPopover = document.getElementById("soundboard-popover");
+  document.getElementById("btn-open-soundboard")?.addEventListener("click", () => {
+    if (!sbPopover) return;
+    sbPopover.style.display = sbPopover.style.display === "none" ? "block" : "none";
+  });
+  document.getElementById("btn-close-soundboard")?.addEventListener("click", () => {
+    if (sbPopover) sbPopover.style.display = "none";
+  });
+  document.querySelectorAll("[data-sfx-board]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sendRoomMsg({ type: "soundboard", sound_id: btn.dataset.sfxBoard });
+      if (sbPopover) sbPopover.style.display = "none";
+    });
+  });
+
+  // --- Game Night Championship Modal ---
+  async function loadGameNightModal() {
+    const podiumEl = document.getElementById("gamenight-podium");
+    const quickEl = document.getElementById("gamenight-quick-room");
+    if (!podiumEl) return;
+    try {
+      const res = await fetch("/api/game-night");
+      const data = res.ok ? await res.json() : { entries: [] };
+      const entries = data.entries || [];
+      if (!entries.length) {
+        podiumEl.innerHTML = `<div class="queue-empty mono" style="padding:16px;">Nenhuma vitória registrada na noite ainda. Some +1 pt para quem vencer cada jogo!</div>`;
+      } else {
+        const medals = ["🥇", "🥈", "🥉"];
+        podiumEl.innerHTML = `
+          <div class="gn-list">
+            ${entries
+              .map(
+                (e, i) => `
+                <div class="gn-row ${i === 0 ? "is-first" : ""}">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="placar-rank mono">${medals[i] || `#${i + 1}`}</span>
+                    <span>${window.escapeHtml(e.avatar || "🦊")}</span>
+                    <strong>${window.escapeHtml(e.name)}</strong>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="badge badge-yellow mono">${e.points} PTS</span>
+                    <button type="button" class="btn btn-green btn-sm" data-gn-plus="${window.escapeHtml(e.name)}">+1</button>
+                  </div>
+                </div>
+              `
+              )
+              .join("")}
+          </div>
+        `;
+        podiumEl.querySelectorAll("[data-gn-plus]").forEach((btn) => {
+          btn.addEventListener("click", () => awardGameNight([btn.dataset.gnPlus], 1));
+        });
+      }
+
+      // Quick buttons for current room members
+      const members = (state.lastRoomData?.room?.members || []).filter((m) => !m.is_screen);
+      if (quickEl) {
+        quickEl.innerHTML = members.length
+          ? `<span class="mono text-muted" style="font-size:0.72rem;">+1 PT RÁPIDO:</span>` +
+            members
+              .map(
+                (m) =>
+                  `<button type="button" class="pool-pill" data-gn-quick="${window.escapeHtml(m.name)}">${window.escapeHtml(m.avatar || "🦊")} ${window.escapeHtml(m.name)}</button>`
+              )
+              .join("")
+          : "";
+        quickEl.querySelectorAll("[data-gn-quick]").forEach((btn) => {
+          btn.addEventListener("click", () => awardGameNight([btn.dataset.gnQuick], 1));
+        });
+      }
+    } catch (_) {}
+  }
+
+  async function awardGameNight(names, points = 1) {
+    try {
+      const res = await fetch("/api/game-night/award", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ names, points }),
+      });
+      if (res.ok) {
+        if (window.MangueFX) window.MangueFX.revealOk();
+        await loadGameNightModal();
+      }
+    } catch (_) {}
+  }
+
+  document.getElementById("btn-game-night")?.addEventListener("click", async () => {
+    document.getElementById("gamenight-modal").style.display = "flex";
+    await loadGameNightModal();
+  });
+  document.getElementById("btn-close-gamenight")?.addEventListener("click", () => {
+    document.getElementById("gamenight-modal").style.display = "none";
+  });
+  document.getElementById("gamenight-modal")?.addEventListener("click", (e) => {
+    if (e.target.id === "gamenight-modal") {
+      document.getElementById("gamenight-modal").style.display = "none";
+    }
+  });
+  document.getElementById("gamenight-award-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("gamenight-name-input");
+    const name = (input?.value || "").trim();
+    if (!name) return;
+    input.value = "";
+    await awardGameNight([name], 1);
+  });
+  document.getElementById("btn-gamenight-celebrate")?.addEventListener("click", () => {
+    if (window.MangueFX) {
+      window.MangueFX.victory();
+      window.MangueFX.confetti(56);
+    }
+  });
+  document.getElementById("btn-gamenight-reset")?.addEventListener("click", async () => {
+    if (!confirm("Zerar todo o Ranking da Noite de Jogos?")) return;
+    await fetch("/api/game-night/reset", { method: "POST" });
+    await loadGameNightModal();
+  });
+
+  // Mobile expandable header menu
+  const mobileMenuBtn = document.getElementById("btn-mobile-menu");
+  if (mobileMenuBtn) {
+    mobileMenuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const topbar = document.getElementById("topbar");
+      const isOpen = topbar.classList.toggle("menu-open");
+      mobileMenuBtn.textContent = isOpen ? "✕" : "☰";
+      mobileMenuBtn.setAttribute("aria-expanded", String(isOpen));
+    });
+  }
+
+  document.getElementById("topbar-actions")?.addEventListener("click", (e) => {
+    if (e.target.closest("button")) {
+      closeMobileMenu();
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    const topbar = document.getElementById("topbar");
+    if (topbar && topbar.classList.contains("menu-open") && !topbar.contains(e.target)) {
+      closeMobileMenu();
+    }
+  });
+
   // Auto-login on load if session exists
   async function bootstrap() {
+    renderAvatarPicker();
     let inSala = false;
     try { inSala = sessionStorage.getItem("mangue_in_sala") === "1"; } catch (_) {}
     if (inSala && window.Sala && window.Sala.hasCurrent()) {
       if (state.playerId) {
         document.getElementById("hud-player-name").textContent = state.playerName;
+        const avEl = document.getElementById("hud-player-avatar");
+        if (avEl) avEl.textContent = state.playerAvatar || "🦊";
       }
       openSalaGame(null);
       refreshPublicUrl();

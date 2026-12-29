@@ -1,6 +1,7 @@
 param(
     [int]$Port = 8000,
-    [switch]$Quick
+    [switch]$Quick,
+    [switch]$NoPages
 )
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
@@ -59,7 +60,23 @@ if (-not $Quick -and $env:CLOUDFLARE_TUNNEL_TOKEN) {
         if (-not $printedQr -and $line -match "(https://[a-zA-Z0-9-]+\.trycloudflare\.com)") {
             $url = $Matches[1]
             $printedQr = $true
-            conda run --no-capture-output -n game-store python "$ProjectRoot\scripts\print_qr.py" $url
+            $qrUrl = $url
+
+            if (-not $NoPages) {
+                Write-Host "`nAtualizando redirecionador fixo no GitHub Pages..." -ForegroundColor Yellow
+                $ghOut = conda run --no-capture-output -n game-store python "$ProjectRoot\scripts\update_gh_pages.py" $url 2>&1
+                $ghMatch = ($ghOut | Out-String) -match "GITHUB_PAGES_URL=(https://\S+)"
+                if ($LASTEXITCODE -eq 0 -and $ghMatch) {
+                    $qrUrl = $Matches[1]
+                    Write-Host "LINK FIXO (GitHub Pages): $qrUrl" -ForegroundColor Green
+                    Write-Host "LINK DIRETO (imediato):   $url" -ForegroundColor Cyan
+                    Write-Host "(O GitHub Pages leva ~30s para atualizar o redirecionamento.)" -ForegroundColor Gray
+                } else {
+                    Write-Host $ghOut -ForegroundColor DarkYellow
+                }
+            }
+
+            conda run --no-capture-output -n game-store python "$ProjectRoot\scripts\print_qr.py" $qrUrl
         }
     }
 }

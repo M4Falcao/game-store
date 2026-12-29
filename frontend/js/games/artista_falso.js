@@ -1,18 +1,81 @@
 window._artistaHideSecret = false;
+window._afFxPrev = null;
 
 window.ArtistaFalsoGameView = {
+  _triggerFeedback(state, you, playerMap, container) {
+    const FX = window.MangueFX;
+    if (!FX) return;
+    const strokesCount = (state.strokes || []).length;
+    const isMyTurn = state.phase === "drawing" && state.current_drawer_id === you.player_id;
+    const prev = window._afFxPrev;
+    window._afFxPrev = {
+      round: state.round_number,
+      phase: state.phase,
+      strokesCount,
+      isMyTurn,
+    };
+    if (!prev) return;
+
+    if (state.phase === "finished" && prev.phase !== "finished") {
+      const artistsWon = state.winner === "artists";
+      const fakeName = playerMap[state.fake_artist_id]?.name || "???";
+      FX.showCardReveal({
+        eyebrow: "O ARTISTA FALSO ERA",
+        value: `🎭 ${fakeName}`,
+        subtitle: artistsWon
+          ? `DESCOBERTO! Palavra: ${state.word || ""}`
+          : `ESCAPOU! Palavra: ${state.word || ""}`,
+        tone: artistsWon ? "green" : "pink",
+        onFlipSound: artistsWon ? "victory" : "defeat",
+        confetti: artistsWon,
+        flash: artistsWon ? "green" : "red",
+        suspenseMs: 440,
+        holdMs: 1700,
+      });
+      return;
+    }
+    if (state.phase === "voting" && prev.phase !== "voting") {
+      FX.showSplash({
+        icon: "🎭",
+        title: "HORA DE VOTAR!",
+        subtitle: "Quem é o Artista Falso?",
+        tone: "purple",
+        sound: "drumroll",
+        holdMs: 1100,
+      });
+      return;
+    }
+    if (isMyTurn && !prev.isMyTurn) {
+      FX.showSplash({
+        icon: "✏️",
+        title: "SUA VEZ DE DESENHAR!",
+        subtitle: "Faça 1 traço contínuo sem tirar o dedo.",
+        tone: "green",
+        sound: "turn",
+        holdMs: 950,
+      });
+      FX.pop(container.querySelector(".af-canvas-wrap"));
+      return;
+    }
+    if (strokesCount > prev.strokesCount) {
+      FX.place();
+    } else if (state.round_number !== prev.round) {
+      FX.swoosh();
+    }
+  },
+
   _drawStrokes(canvas, strokes, liveStroke) {
     const ctx = canvas.getContext("2d");
     const w = canvas.width;
     const h = canvas.height;
 
-    // Dark cyberpunk drawing surface
+    // Warm sketchbook paper surface
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = "#fffdf7";
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle drawing grid
-    ctx.strokeStyle = "rgba(17, 17, 17, 0.06)";
+    // Subtle graph-paper grid
+    ctx.strokeStyle = "rgba(20, 20, 26, 0.08)";
     ctx.lineWidth = 1;
     for (let x = 50; x < w; x += 50) {
       ctx.beginPath();
@@ -32,10 +95,11 @@ window.ArtistaFalsoGameView = {
       const pts = s.points;
       if (!pts || pts.length < 2) continue;
       ctx.save();
-      ctx.strokeStyle = s.color || "#111111";
+      ctx.strokeStyle = s.color || "#2563eb";
       ctx.lineWidth = 7;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
+      ctx.shadowBlur = 0;
 
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
@@ -64,7 +128,7 @@ window.ArtistaFalsoGameView = {
     const isVoting = state.phase === "voting";
     const isFinished = state.phase === "finished";
     const drawer = state.current_drawer_id ? playerMap[state.current_drawer_id] : null;
-    const drawerColor = state.current_drawer_id ? state.colors[state.current_drawer_id] : "#111111";
+    const drawerColor = state.current_drawer_id ? state.colors[state.current_drawer_id] : "#00f0ff";
     const isMyTurn = isDrawing && state.current_drawer_id === you.player_id;
     const canDraw = isDrawing && (isMyTurn || isScreen);
 
@@ -79,7 +143,8 @@ window.ArtistaFalsoGameView = {
           </div>
           ${
             isDrawing && drawer
-              ? `<span class="badge mono" style="border-color:${drawerColor};color:${drawerColor};background:#fff;">
+              ? `<span class="badge mono" style="background:#ffffff;color:#14141a;">
+                  <span class="color-dot" style="background:${drawerColor};"></span>
                   ✏ VEZ DE ${window.escapeHtml(drawer.name)} (VOLTA ${state.current_lap}/${state.total_laps})
                 </span>`
               : ""
@@ -103,7 +168,7 @@ window.ArtistaFalsoGameView = {
           </div>
           <div style="text-align:right;">
             <span class="color-swatch-pill mono">
-              <span class="color-dot" style="background:${state.my_color};"></span>
+              <span class="color-dot" style="background:${state.my_color};box-shadow:0 0 8px ${state.my_color};"></span>
               SUA COR
             </span>
             <div class="secret-tap-hint" style="margin-top:6px;">${window._artistaHideSecret ? "👁 MOSTRAR" : "🙈 OCULTAR"}</div>
@@ -148,8 +213,8 @@ window.ArtistaFalsoGameView = {
         const isFakeReveal = isFinished && p.id === state.fake_artist_id;
         const voteCount = isFinished ? (state.vote_tally?.[p.id] || 0) : null;
         return `
-          <span class="af-player-chip ${active ? "active" : ""}" style="${active ? `border-color:${col};` : ""}">
-            <span class="color-dot" style="background:${col};"></span>
+          <span class="af-player-chip ${active ? "active" : ""}" style="${active ? `border-color:${col};box-shadow:0 0 12px ${col}55;` : ""}">
+            <span class="color-dot" style="background:${col};box-shadow:0 0 6px ${col};"></span>
             <span>${window.escapeHtml(p.name)}</span>
             ${active ? `<strong style="color:${col};">✏</strong>` : ""}
             ${isFakeReveal ? `<span class="badge badge-pink">FALSO</span>` : ""}
@@ -165,7 +230,7 @@ window.ArtistaFalsoGameView = {
       canvasHeaderHtml = `
         <div class="af-canvas-header">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="color-dot" style="background:${drawerColor};"></span>
+            <span class="color-dot" style="background:${drawerColor};box-shadow:0 0 8px ${drawerColor};"></span>
             <strong>${
               isMyTurn
                 ? "SUA VEZ! Faça 1 único traço contínuo"
@@ -342,5 +407,7 @@ window.ArtistaFalsoGameView = {
     container.querySelector("#af-new-round")?.addEventListener("click", () => {
       send({ type: "game_action", action: "new_round", payload: {} });
     });
+
+    this._triggerFeedback(state, you, playerMap, container);
   },
 };

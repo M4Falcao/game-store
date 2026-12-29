@@ -18,7 +18,7 @@ from sqlalchemy import delete, select
 from backend.database import AsyncSessionLocal, engine, init_db
 from backend.games.base import GameError
 from backend.games.registry import GAME_REGISTRY, get_game
-from backend.models import Match, MatchEvent, Player, Room, RoomMember, utcnow
+from backend.models import GameNightEntry, Match, MatchEvent, Player, Room, RoomMember, SavedScoreboard, utcnow
 from backend.ws_manager import manager
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -45,6 +45,7 @@ app.add_middleware(
 class LoginRequest(BaseModel):
     name: str = ""
     player_id: str | None = None
+    avatar: str | None = None
 
 
 async def _find_player_active_room(session, player_id: str) -> str | None:
@@ -104,12 +105,16 @@ async def auth_login(req: LoginRequest) -> dict[str, Any]:
             else:
                 player.last_seen = utcnow()
 
+        if req.avatar and req.avatar.strip():
+            player.avatar = req.avatar.strip()[:16]
+
         await session.commit()
         active_room_id = await _find_player_active_room(session, player.id)
 
         return {
             "player_id": player.id,
             "name": player.name,
+            "avatar": player.avatar or "🦊",
             "active_room_id": active_room_id,
         }
 
@@ -220,6 +225,167 @@ async def generate_qr(url: str = Query(..., min_length=1, max_length=512)) -> Re
     return Response(content=buf.getvalue(), media_type="image/png")
 
 
+class SaveScoreboardRequest(BaseModel):
+    name: str
+    entries: list[dict[str, Any]] = []
+
+
+@app.get("/api/scoreboards")
+async def list_scoreboards() -> dict[str, Any]:
+    async with AsyncSessionLocal() as session:
+        res = await session.execute(select(SavedScoreboard).order_by(SavedScoreboard.updated_at.desc()))
+        boards = res.scalars().all()
+        return {
+            "scoreboards": [
+                {
+                    "id": b.id,
+                    "name": b.name,
+                    "entries": json.loads(b.entries_json or "[]"),
+                    "updated_at": b.updated_at.isoformat() if b.updated_at else None,
+                }
+                for b in boards
+            ]
+        }
+
+
+@app.post("/api/scoreboards")
+async def save_scoreboard(req: SaveScoreboardRequest) -> dict[str, Any]:
+    clean_name = " ".join(req.name.strip().split())
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Digite um nome para salvar o placar.")
+    if len(clean_name) > 80:
+        clean_name = clean_name[:80].strip()
+    norm = clean_name.lower()
+
+    sanitized_entries: list[dict[str, Any]] = []
+    for item in (req.entries or [])[:40]:
+        if not isinstance(item, dict):
+            continue
+        ename = str(item.get("name", "")).strip()[:40]
+        if not ename:
+            continue
+        try:
+            escore = int(item.get("score", 0))
+        except (TypeError, ValueError):
+            escore = 0
+        sanitized_entries.append(
+            {
+                "id": str(item.get("id") or str(uuid.uuid4())[:8]),
+                "name": ename,
+                "score": escore,
+                "color": str(item.get("color") or "#ffd23f"),
+            }
+        )
+
+    async with AsyncSessionLocal() as session:
+        res = await session.execute(select(SavedScoreboard).where(SavedScoreboard.name_normalized == norm))
+        board = res.scalar_one_or_none()
+        if board is None:
+            board = SavedScoreboard(
+                id=str(uuid.uuid4()),
+                name=clean_name,
+                name_normalized=norm,
+                entries_json=json.dumps(sanitized_entries, ensure_ascii=False),
+            )
+            session.add(board)
+        else:
+            board.name = clean_name
+            board.entries_json = json.dumps(sanitized_entries, ensure_ascii=False)
+            board.updated_at = utcnow()
+        await session.commit()
+        return {
+            "id": board.id,
+            "name": board.name,
+            "entries": sanitized_entries,
+            "updated_at": board.updated_at.isoformat() if board.updated_at else None,
+        }
+
+
+@app.delete("/api/scoreboards/{scoreboard_id}")
+async def delete_scoreboard(scoreboard_id: str) -> dict[str, Any]:
+    async with AsyncSessionLocal() as session:
+        res = await session.execute(select(SavedScoreboard).where(SavedScoreboard.id == scoreboard_id))
+        board = res.scalar_one_or_none()
+        if board is None:
+            raise HTTPException(status_code=404, detail="Placar salvo não encontrado.")
+        await session.delete(board)
+        await session.commit()
+        return {"ok": True}
+
+
+class GameNightAwardRequest(BaseModel):
+    names: list[str] = []
+    points: int = 1
+    avatars: dict[str, str] = {}
+
+
+@app.get("/api/game-night")
+async def get_game_night() -> dict[str, Any]:
+    async with AsyncSessionLocal() as session:
+        res = await session.execute(
+            select(GameNightEntry).order_by(GameNightEntry.points.desc(), GameNightEntry.wins.desc(), GameNightEntry.name.asc())
+        )
+        rows = res.scalars().all()
+        return {
+            "entries": [
+                {
+                    "id": r.id,
+                    "name": r.name,
+                    "avatar": r.avatar or "🦊",
+                    "points": r.points,
+                    "wins": r.wins,
+                }
+                for r in rows
+            ]
+        }
+
+
+@app.post("/api/game-night/award")
+async def award_game_night(req: GameNightAwardRequest) -> dict[str, Any]:
+    pts = max(-100, min(100, int(req.points)))
+    clean_names = [n.strip()[:40] for n in req.names if n and n.strip()]
+    if not clean_names:
+        raise HTTPException(status_code=400, detail="Informe pelo menos 1 nome.")
+
+    async with AsyncSessionLocal() as session:
+        for name in clean_names:
+            norm = name.lower()
+            res = await session.execute(select(GameNightEntry).where(GameNightEntry.name_normalized == norm))
+            entry = res.scalar_one_or_none()
+            avatar = (req.avatars or {}).get(name) or (req.avatars or {}).get(norm)
+            if not avatar:
+                p_res = await session.execute(select(Player).where(Player.name_normalized == norm))
+                p_obj = p_res.scalar_one_or_none()
+                avatar = p_obj.avatar if p_obj and p_obj.avatar else "🦊"
+            if entry is None:
+                entry = GameNightEntry(
+                    id=str(uuid.uuid4()),
+                    name=name,
+                    name_normalized=norm,
+                    avatar=avatar,
+                    points=max(0, pts),
+                    wins=1 if pts > 0 else 0,
+                )
+                session.add(entry)
+            else:
+                entry.points = max(0, entry.points + pts)
+                if pts > 0:
+                    entry.wins += 1
+                if avatar:
+                    entry.avatar = avatar
+                entry.updated_at = utcnow()
+        await session.commit()
+    return await get_game_night()
+
+
+@app.post("/api/game-night/reset")
+async def reset_game_night() -> dict[str, Any]:
+    async with AsyncSessionLocal() as session:
+        await session.execute(delete(GameNightEntry))
+        await session.commit()
+    return {"entries": []}
+
+
 async def _broadcast_hub_update() -> None:
     catalog = await _build_games_catalog()
     await manager.broadcast_hub({"type": "hub_state", "games": catalog})
@@ -246,6 +412,7 @@ async def _build_room_payload(room_id: str, viewer_player_id: str) -> dict[str, 
                 {
                     "id": p.id,
                     "name": p.name,
+                    "avatar": p.avatar or "🦊",
                     "is_connected": manager.is_player_online(room_id, p.id),
                     "is_host": p.id == room.host_player_id,
                     "is_screen": bool(rm.is_screen),
@@ -341,6 +508,73 @@ async def ws_room(ws: WebSocket, room_id: str, player_id: str = Query(...)):
         if not room.host_player_id:
             room.host_player_id = player_id
 
+        # Auto-start utility rooms (Placar & Caixa de Mesa) immediately with zero lobby friction
+        if room.game_type in ("placar", "caixa_mesa") and not room.active_match_id:
+            util_game = get_game(room.game_type)
+            match_id = str(uuid.uuid4())
+            initial_state = util_game.create_initial_state([], {})
+            session.add(
+                Match(
+                    id=match_id,
+                    room_id=room_id,
+                    game_type=room.game_type,
+                    status="in_progress",
+                    state_json=json.dumps(initial_state, ensure_ascii=False),
+                )
+            )
+            room.active_match_id = match_id
+            room.updated_at = utcnow()
+            await session.flush()
+
+        # In Placar, automatically ensure everyone currently online (non-screen) appears on the scoreboard
+        if room.game_type == "placar" and room.active_match_id:
+            m_res = await session.execute(select(Match).where(Match.id == room.active_match_id))
+            match_obj = m_res.scalar_one_or_none()
+            if match_obj is not None:
+                from backend.games.placar import SCOREBOARD_COLORS
+
+                st = json.loads(match_obj.state_json)
+                entries = st.setdefault("entries", [])
+                existing_norms = {str(e.get("name", "")).strip().lower() for e in entries}
+
+                # Gather all currently online player IDs across rooms + the player joining right now
+                online_ids = set()
+                for rid_conns in manager.room_connections.values():
+                    online_ids.update(rid_conns.keys())
+                is_joining_screen = bool(rm.is_screen) if rm is not None else False
+                if not is_joining_screen:
+                    online_ids.add(player_id)
+
+                # Exclude players currently marked as Screen Mode in this room
+                scr_res = await session.execute(
+                    select(RoomMember.player_id).where(
+                        RoomMember.room_id == room_id, RoomMember.is_screen.is_(True)
+                    )
+                )
+                screen_ids = {r[0] for r in scr_res.all()}
+                candidate_ids = [pid for pid in online_ids if pid not in screen_ids]
+
+                if candidate_ids:
+                    p_rows = await session.execute(select(Player).where(Player.id.in_(candidate_ids)))
+                    changed = False
+                    for p_obj in p_rows.scalars().all():
+                        norm = p_obj.name.strip().lower()
+                        if norm and norm not in existing_norms and len(entries) < 40:
+                            existing_norms.add(norm)
+                            entries.append(
+                                {
+                                    "id": str(uuid.uuid4())[:8],
+                                    "name": p_obj.name.strip()[:40],
+                                    "score": 0,
+                                    "color": SCOREBOARD_COLORS[len(entries) % len(SCOREBOARD_COLORS)],
+                                }
+                            )
+                            changed = True
+                    if changed:
+                        st["seq"] = int(st.get("seq", 0)) + 1
+                        match_obj.state_json = json.dumps(st, ensure_ascii=False)
+                        match_obj.updated_at = utcnow()
+
         await session.commit()
 
     await manager.connect_room(room_id, player_id, ws)
@@ -357,6 +591,33 @@ async def ws_room(ws: WebSocket, room_id: str, player_id: str = Query(...)):
                 continue
 
             msg_type = msg.get("type")
+            if msg_type == "reaction":
+                emoji = str(msg.get("emoji", "")).strip()[:8]
+                if emoji:
+                    await manager.broadcast_room(
+                        room_id,
+                        {
+                            "type": "reaction",
+                            "emoji": emoji,
+                            "sender_name": player.name,
+                            "sender_avatar": player.avatar or "🦊",
+                        },
+                    )
+                continue
+            if msg_type == "soundboard":
+                sound_id = str(msg.get("sound_id", "")).strip()[:32]
+                if sound_id:
+                    await manager.broadcast_room(
+                        room_id,
+                        {
+                            "type": "soundboard",
+                            "sound_id": sound_id,
+                            "sender_name": player.name,
+                            "sender_avatar": player.avatar or "🦊",
+                        },
+                    )
+                continue
+
             try:
                 await _handle_room_message(room_id, player_id, msg_type, msg)
             except GameError as exc:
@@ -580,4 +841,8 @@ async def serve_index():
         raise HTTPException(status_code=404, detail="Frontend não encontrado.")
     html = index_path.read_text(encoding="utf-8")
     html = re.sub(r'(/static/[^"?]+\.(?:js|css))"', rf'\1?v={ASSET_VERSION}"', html)
-    return Response(content=html, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
+    return Response(
+        content=html,
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+    )

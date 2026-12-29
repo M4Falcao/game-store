@@ -1,6 +1,89 @@
 window._itoHideSecret = false;
+window._itoFxPrev = null;
 
 window.ItoGameView = {
+  _triggerFeedback(state, playerMap, container) {
+    const FX = window.MangueFX;
+    if (!FX) return;
+    const revMap = state.revealed_numbers || {};
+    const revKeys = Object.keys(revMap);
+    const errCount = (state.error_indices || []).length;
+    const queueKey = (state.ordered_ids || []).join(",");
+    const prev = window._itoFxPrev;
+    window._itoFxPrev = {
+      round: state.round_number,
+      theme: state.theme,
+      phase: state.phase,
+      result: state.result,
+      revKeys,
+      errCount,
+      queueKey,
+    };
+    if (!prev) return;
+
+    // Newly revealed player card (single-step suspense flip!)
+    const newlyRevealed = revKeys.filter((pid) => !prev.revKeys.includes(pid));
+    if (newlyRevealed.length === 1 && state.round_number === prev.round) {
+      const pid = newlyRevealed[0];
+      const name = playerMap[pid]?.name || "Jogador";
+      const num = revMap[pid];
+      const isErr = errCount > prev.errCount;
+      const isVictoryNow = state.phase === "finished" && state.result === "victory";
+      FX.showCardReveal({
+        eyebrow: `CARTA DE ${name}`,
+        value: String(num),
+        subtitle: isErr
+          ? "✕ FORA DE ORDEM!"
+          : isVictoryNow
+            ? "🏆 ORDEM PERFEITA!"
+            : "✔ NA ORDEM CERTA!",
+        tone: isErr ? "red" : isVictoryNow ? "yellow" : "green",
+        onFlipSound: isErr ? "bustBoom" : isVictoryNow ? "victory" : "revealOk",
+        confetti: isVictoryNow,
+        flash: isErr ? "red" : isVictoryNow ? "yellow" : "green",
+        suspenseMs: 380,
+        holdMs: isVictoryNow || isErr ? 1400 : 1050,
+      });
+      return;
+    }
+
+    if (state.phase === "finished" && prev.phase !== "finished") {
+      if (state.result === "victory") {
+        FX.showSplash({
+          icon: "🏆",
+          title: "ORDEM PERFEITA!",
+          subtitle: "Vocês venceram a rodada!",
+          tone: "green",
+          sound: "victory",
+          confetti: true,
+          flash: "green",
+          holdMs: 1500,
+        });
+      } else {
+        FX.showSplash({
+          icon: "💥",
+          title: "FORA DE ORDEM!",
+          subtitle: "Quase! Tentem outra rodada.",
+          tone: "red",
+          sound: "defeat",
+          flash: "red",
+          holdMs: 1400,
+        });
+        FX.shake(container.querySelector(".result-banner"));
+      }
+      return;
+    }
+
+    if (state.theme !== prev.theme || state.round_number !== prev.round) {
+      FX.swoosh();
+      FX.pop(container.querySelector(".ito-theme-card, .screen-theme-hero"));
+      return;
+    }
+    if (queueKey !== prev.queueKey) {
+      FX.place();
+    }
+  },
+
   render(container, data, send) {
     const { match, you } = data;
     const state = match.state;
@@ -303,5 +386,7 @@ window.ItoGameView = {
     container.querySelector("#ito-btn-new-round")?.addEventListener("click", () => {
       send({ type: "game_action", action: "new_round", payload: {} });
     });
+
+    this._triggerFeedback(state, playerMap, container);
   },
 };

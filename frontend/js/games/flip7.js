@@ -1,4 +1,190 @@
+window._f7FxPrev = null;
+
 window.Flip7GameView = {
+  _snapshotHands(hands) {
+    const snap = {};
+    Object.entries(hands || {}).forEach(([pid, h]) => {
+      snap[pid] = {
+        numbers: [...(h.numbers || [])],
+        modifiers: [...(h.modifiers || [])],
+        multipliers: [...(h.multipliers || [])],
+        second_chance: Boolean(h.second_chance),
+        busted_card: h.busted_card ?? null,
+        status: h.status || "active",
+      };
+    });
+    return snap;
+  },
+
+  _detectDrawnCard(prevHands, currHands, playerMap) {
+    for (const [pid, curr] of Object.entries(currHands || {})) {
+      const prev = prevHands?.[pid];
+      if (!prev) continue;
+      const name = playerMap[pid]?.name || "Jogador";
+
+      if (curr.status === "flip7" && prev.status !== "flip7") {
+        const lastNum = curr.numbers[curr.numbers.length - 1] ?? "7";
+        return {
+          eyebrow: `FLIP 7 • ${name}`,
+          value: `🔥 ${lastNum}`,
+          subtitle: "7 CARTAS DIFERENTES! (+15 PTS)",
+          tone: "yellow",
+          onFlipSound: "victory",
+          confetti: true,
+          flash: "yellow",
+          suspenseMs: 420,
+          holdMs: 1450,
+        };
+      }
+      if (curr.status === "busted" && prev.status !== "busted") {
+        const dup = curr.busted_card ?? "?";
+        return {
+          eyebrow: `ESTOUROU • ${name}`,
+          value: `💥 ${dup}`,
+          subtitle: "CARTA REPETIDA! PERDEU A RODADA",
+          tone: "red",
+          onFlipSound: "bustBoom",
+          flash: "red",
+          suspenseMs: 380,
+          holdMs: 1350,
+        };
+      }
+      if (curr.status === "frozen" && prev.status !== "frozen") {
+        return {
+          eyebrow: `CONGELADO • ${name}`,
+          value: "❄",
+          subtitle: "CONGELOU OS PONTOS DA RODADA!",
+          tone: "cyan",
+          onFlipSound: "freeze",
+          flash: "cyan",
+          suspenseMs: 320,
+          holdMs: 1150,
+        };
+      }
+      if (curr.second_chance && !prev.second_chance) {
+        return {
+          eyebrow: `CARTA ESPECIAL • ${name}`,
+          value: "🛡 2ª",
+          subtitle: "2ª CHANCE ATIVADA!",
+          tone: "pink",
+          onFlipSound: "shield",
+          suspenseMs: 320,
+          holdMs: 1100,
+        };
+      }
+      if (curr.multipliers.length > prev.multipliers.length) {
+        const mul = curr.multipliers[curr.multipliers.length - 1];
+        return {
+          eyebrow: `MULTIPLICADOR • ${name}`,
+          value: `×${mul}`,
+          subtitle: "PONTOS MULTIPLICADOS!",
+          tone: "yellow",
+          onFlipSound: "revealOk",
+          flash: "yellow",
+          suspenseMs: 340,
+          holdMs: 1150,
+        };
+      }
+      if (curr.modifiers.length > prev.modifiers.length) {
+        const mod = curr.modifiers[curr.modifiers.length - 1];
+        const isNeg = mod < 0;
+        return {
+          eyebrow: `${isNeg ? "SABOTAGEM" : "BÔNUS"} • ${name}`,
+          value: isNeg ? `${mod}` : `+${mod}`,
+          subtitle: isNeg ? "PENALIDADE NA MÃO!" : "PONTOS EXTRAS!",
+          tone: isNeg ? "red" : "green",
+          onFlipSound: isNeg ? "bustBoom" : "revealOk",
+          flash: isNeg ? "red" : "green",
+          suspenseMs: 320,
+          holdMs: 1100,
+        };
+      }
+      if (curr.numbers.length > prev.numbers.length) {
+        const added = curr.numbers.find((n) => !prev.numbers.includes(n)) ?? curr.numbers[curr.numbers.length - 1];
+        return {
+          eyebrow: `CARTA PUXADA • ${name}`,
+          value: String(added),
+          subtitle: `${curr.numbers.length}/7 NÚMEROS NA MESA`,
+          tone: added >= 10 ? "purple" : "cyan",
+          onFlipSound: added >= 10 ? "impact" : "place",
+          suspenseMs: 300,
+          holdMs: 920,
+        };
+      }
+    }
+    return null;
+  },
+
+  _triggerFeedback(state, you, playerMap, container) {
+    const FX = window.MangueFX;
+    if (!FX) return;
+    const isMyTurn = state.phase === "playing" && state.current_player_id === you.player_id;
+    const handsSnap = this._snapshotHands(state.hands);
+    const prev = window._f7FxPrev;
+    window._f7FxPrev = {
+      round: state.round_number,
+      phase: state.phase,
+      lastEvent: state.last_event || "",
+      isMyTurn,
+      hands: handsSnap,
+    };
+    if (!prev) return;
+
+    if (state.phase === "finished" && prev.phase !== "finished") {
+      const winners = (state.winner_ids || []).map((id) => playerMap[id]?.name || "?").join(" & ");
+      FX.showSplash({
+        icon: "🏆",
+        title: `${winners} VENCEU!`,
+        subtitle: `Meta de ${state.target_score} pontos atingida!`,
+        tone: "yellow",
+        sound: "victory",
+        confetti: true,
+        flash: "yellow",
+        holdMs: 1800,
+      });
+      return;
+    }
+
+    if (state.phase === "pending_target" && prev.phase !== "pending_target" && state.pending_action) {
+      const actorName = playerMap[state.pending_action.actor_id]?.name || "Jogador";
+      const label = state.pending_action.card?.label || "AÇÃO";
+      FX.showCardReveal({
+        eyebrow: `CARTA DE AÇÃO • ${actorName}`,
+        value: `⚡ ${label}`,
+        subtitle: "ESCOLHA UM ALVO NA MESA!",
+        tone: "pink",
+        onFlipSound: "impact",
+        flash: "yellow",
+        suspenseMs: 320,
+        holdMs: 1150,
+      });
+      return;
+    }
+
+    if (state.round_number === prev.round) {
+      const drawn = this._detectDrawnCard(prev.hands, handsSnap, playerMap);
+      if (drawn) {
+        FX.showCardReveal(drawn);
+        return;
+      }
+    }
+
+    const ev = (state.last_event || "").toLowerCase();
+    if (state.last_event && state.last_event !== prev.lastEvent) {
+      if (ev.includes("parou")) {
+        FX.place();
+      } else if (ev.includes("estourou") || ev.includes("sabotag")) {
+        FX.bustBoom();
+        FX.shake(container.querySelector(".f7-event-banner"));
+      } else {
+        FX.cardFlip();
+      }
+    }
+    if (isMyTurn && !prev.isMyTurn) {
+      FX.turn();
+    }
+  },
+
   _renderCardChips(hand) {
     const bustedVal = hand.busted_card;
     const nums = (hand.numbers || [])
@@ -268,5 +454,7 @@ window.Flip7GameView = {
     container.querySelector("#f7-back-lobby")?.addEventListener("click", () => {
       send({ type: "end_match" });
     });
+
+    this._triggerFeedback(state, you, playerMap, container);
   },
 };

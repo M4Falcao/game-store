@@ -67,6 +67,10 @@ class ConnectionManager:
         for ws in dead:
             self.disconnect_room(room_id, player_id, ws)
 
+    async def broadcast_room(self, room_id: str, payload: dict[str, Any]) -> None:
+        for pid in self.connected_player_ids(room_id):
+            await self.send_to_player(room_id, pid, payload)
+
     def connected_player_ids(self, room_id: str) -> list[str]:
         return list(self.room_connections.get(room_id, {}).keys())
 

@@ -7,28 +7,37 @@
   <title>MANGUE // Game Store</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=nb12" />
 </head>
 <body>
   <div class="cyber-bg-grid" aria-hidden="true"></div>
 
   <!-- Compact HUD Topbar -->
   <header class="topbar" id="topbar">
-    <div class="topbar-left" id="brand-home" title="Voltar ao Catálogo">
-      <img src="/static/assets/logo.png" onerror="this.onerror=null;this.src='/static/assets/logo.jpg';" alt="Mangue Logo" class="topbar-logo" />
-      <span class="brand-title">MANGUE</span>
+    <div class="topbar-row">
+      <div class="topbar-left" id="brand-home" title="Voltar ao Catálogo">
+        <img src="/static/assets/logo.png" onerror="this.onerror=null;this.src='/static/assets/logo.jpg';" alt="Mangue Logo" class="topbar-logo" />
+        <span class="brand-title">MANGUE</span>
+      </div>
+
+      <div class="topbar-right" id="topbar-user" style="display: none;">
+        <div class="user-pill">
+          <span class="status-dot online"></span>
+          <span id="hud-player-avatar">🦊</span>
+          <span id="hud-player-name" class="mono">---</span>
+        </div>
+        <button id="btn-mobile-menu" class="btn btn-ghost btn-sm topbar-menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button>
+      </div>
     </div>
 
-    <div class="topbar-right" id="topbar-user" style="display: none;">
-      <div class="user-pill">
-        <span class="status-dot online"></span>
-        <span id="hud-player-name" class="mono">---</span>
-      </div>
-      <button id="btn-show-qr" class="btn btn-ghost btn-sm" title="Mostrar QR Code">QR</button>
+    <nav class="topbar-actions" id="topbar-actions" style="display: none;" aria-label="Ações rápidas">
       <button id="btn-back-hub" class="btn btn-ghost btn-sm" style="display: none;">◀ Jogos</button>
+      <button id="btn-game-night" class="btn btn-ghost btn-sm" title="Ranking da Noite de Jogos">🏆<span class="menu-label"> Ranking</span></button>
+      <button id="btn-toggle-sfx" class="btn btn-ghost btn-sm" title="Silenciar sons">🔊</button>
+      <button id="btn-show-qr" class="btn btn-ghost btn-sm" title="Mostrar QR Code">QR<span class="menu-label"> Code</span></button>
       <button id="btn-switch-user" class="btn btn-ghost btn-sm" title="Trocar jogador">Sair</button>
-    </div>
+    </nav>
   </header>
 
   <!-- QR Code Modal -->
@@ -40,6 +49,26 @@
       <div style="display:flex;gap:8px;justify-content:center;margin-top:14px;">
         <button id="btn-copy-url" class="btn btn-primary btn-sm">Copiar Link</button>
         <button id="btn-close-qr" class="btn btn-ghost btn-sm">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Night Championship Modal -->
+  <div id="gamenight-modal" class="qr-modal" style="display: none;">
+    <div class="gamenight-modal-card cyber-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+        <h3>🏆 Noite de Jogos</h3>
+        <button id="btn-close-gamenight" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div id="gamenight-podium"></div>
+      <form id="gamenight-award-form" class="placar-inline-form" style="margin-top:14px;">
+        <input type="text" id="gamenight-name-input" class="cyber-input" placeholder="Nome do vencedor..." maxlength="40" required />
+        <button type="submit" class="btn btn-green">+1 PT 🏆</button>
+      </form>
+      <div id="gamenight-quick-room" class="placar-quick-members"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;">
+        <button id="btn-gamenight-celebrate" class="btn btn-primary btn-sm">🎉 Celebrar Pódio</button>
+        <button id="btn-gamenight-reset" class="btn btn-danger btn-sm">🔄 Zerar Noite</button>
       </div>
     </div>
   </div>
@@ -59,6 +88,10 @@
         <p class="login-desc">Jogos de festa para jogar junto: cada um no seu celular ou todo mundo num celular só.</p>
 
         <form id="login-form" class="login-form">
+          <div class="avatar-picker-wrap">
+            <span class="eyebrow mono" style="margin-bottom:6px;">ESCOLHA SEU PEÃO</span>
+            <div id="avatar-picker" class="avatar-picker"></div>
+          </div>
           <input
             type="text"
             id="input-player-name"
@@ -141,17 +174,52 @@
       </div>
 
       <div id="room-stage"></div>
+
+      <!-- Compact Reaction & Soundboard Dock -->
+      <div id="room-fx-dock" class="fx-dock">
+        <div class="fx-dock-reactions">
+          <button type="button" class="fx-dock-btn" data-react="🔥" title="Reação fogo">🔥</button>
+          <button type="button" class="fx-dock-btn" data-react="😂" title="Risada">😂</button>
+          <button type="button" class="fx-dock-btn" data-react="😱" title="Choque">😱</button>
+          <button type="button" class="fx-dock-btn" data-react="🤔" title="Suspeito">🤔</button>
+          <button type="button" class="fx-dock-btn" data-react="👏" title="Aplausos">👏</button>
+        </div>
+        <div class="fx-dock-divider"></div>
+        <button type="button" id="btn-open-soundboard" class="btn btn-yellow btn-sm">🎛️ Sons</button>
+      </div>
+
+      <div id="soundboard-popover" class="soundboard-popover cyber-panel" style="display: none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span class="eyebrow mono" style="margin:0;">🎛️ MESA DE EFEITOS</span>
+          <button type="button" id="btn-close-soundboard" class="btn btn-ghost btn-sm">✕</button>
+        </div>
+        <div class="soundboard-grid">
+          <button type="button" class="btn btn-yellow btn-sm" data-sfx-board="badumtss">🥁 Ba Dum Tss</button>
+          <button type="button" class="btn btn-pink btn-sm" data-sfx-board="bluff">🚨 Blefe!</button>
+          <button type="button" class="btn btn-purple btn-sm" data-sfx-board="trombone">🎺 Trombone</button>
+          <button type="button" class="btn btn-green btn-sm" data-sfx-board="applause">👏 Aplausos</button>
+          <button type="button" class="btn btn-blue btn-sm" data-sfx-board="suspense">⏱ Suspense</button>
+          <button type="button" class="btn btn-primary btn-sm" data-sfx-board="victory">🏆 Fanfarra</button>
+        </div>
+      </div>
     </section>
   </main>
 
-  <script src="/static/js/sala_content.js"></script>
-  <script src="/static/js/sala.js"></script>
-  <script src="/static/js/lobby.js"></script>
-  <script src="/static/js/games/ito.js"></script>
-  <script src="/static/js/games/resistance.js"></script>
-  <script src="/static/js/games/sintonia.js"></script>
-  <script src="/static/js/games/artista_falso.js"></script>
-  <script src="/static/js/games/flip7.js"></script>
-  <script src="/static/js/app.js"></script>
+  <script src="/static/js/sfx.js?v=nb12"></script>
+  <script src="/static/js/sala_content.js?v=nb12"></script>
+  <script src="/static/js/sala.js?v=nb12"></script>
+  <script src="/static/js/lobby.js?v=nb12"></script>
+  <script src="/static/js/games/ito.js?v=nb12"></script>
+  <script src="/static/js/games/resistance.js?v=nb12"></script>
+  <script src="/static/js/games/sintonia.js?v=nb12"></script>
+  <script src="/static/js/games/artista_falso.js?v=nb12"></script>
+  <script src="/static/js/games/flip7.js?v=nb12"></script>
+  <script src="/static/js/games/imagem_acao.js?v=nb12"></script>
+  <script src="/static/js/games/onde_estamos.js?v=nb12"></script>
+  <script src="/static/js/games/parlamento.js?v=nb12"></script>
+  <script src="/static/js/games/sueca.js?v=nb12"></script>
+  <script src="/static/js/games/placar.js?v=nb12"></script>
+  <script src="/static/js/games/caixa_mesa.js?v=nb12"></script>
+  <script src="/static/js/app.js?v=nb12"></script>
 </body>
 </html>

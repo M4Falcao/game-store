@@ -119,6 +119,11 @@ game-store/
 - Cálculo automático completo da pontuação (incluindo `+15` de bônus ao completar 7 números diferentes / Flip 7).
 - No **Modo Tela**, exibe o painel de **cartas restantes no baralho somente para as cartas de número (`0` a `12`)**, sem revelar quantas cartas de ação/modificador restam.
 
+### Imagem & Ação (`backend/games/imagem_acao.py` + `frontend/js/games/imagem_acao.js`)
+- `2–20` jogadores em modo **2 Times (Time Ciano vs. Time Magenta)** ou **Individual**, com cronômetro configurável (`60s` ou `90s`) no lobby.
+- Baralho com 90 cartas de mímica em 6 categorias (`Ação`, `Objeto`, `Animal`, `Personagem`, `Filme / Pop`, `Difícil`).
+- Apenas o **Mímico** vê a palavra secreta (com toque para ocultar) e controla o início do cronômetro sincronizado; o **Modo Tela** exibe o placar, a categoria e o cronômetro gigante sem vazar a palavra até o fim do turno.
+
 ---
 
 ## 7. Como Adicionar um Novo Jogo

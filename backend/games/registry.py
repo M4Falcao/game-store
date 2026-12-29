@@ -1,9 +1,15 @@
 from backend.games.artista_falso import ArtistaFalsoGame
 from backend.games.base import BaseGame
+from backend.games.caixa_mesa import CaixaMesaGame
 from backend.games.flip7 import Flip7Game
+from backend.games.imagem_acao import ImagemAcaoGame
 from backend.games.ito import ItoGame
+from backend.games.onde_estamos import OndeEstamosGame
+from backend.games.parlamento import ParlamentoGame
+from backend.games.placar import PlacarGame
 from backend.games.resistance import ResistanceGame
 from backend.games.sintonia import SintoniaGame
+from backend.games.sueca import SuecaGame
 
 GAME_REGISTRY: dict[str, BaseGame] = {
     "ito": ItoGame(),
@@ -11,6 +17,12 @@ GAME_REGISTRY: dict[str, BaseGame] = {
     "sintonia": SintoniaGame(),
     "artista_falso": ArtistaFalsoGame(),
     "flip7": Flip7Game(),
+    "imagem_acao": ImagemAcaoGame(),
+    "onde_estamos": OndeEstamosGame(),
+    "parlamento": ParlamentoGame(),
+    "sueca": SuecaGame(),
+    "placar": PlacarGame(),
+    "caixa_mesa": CaixaMesaGame(),
 }
 
 
