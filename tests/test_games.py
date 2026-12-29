@@ -11,10 +11,16 @@ os.environ["GAME_STORE_DB_URL"] = f"sqlite+aiosqlite:///{Path(_TMP_DIR.name) / '
 
 from backend.games.artista_falso import ArtistaFalsoGame
 from backend.games.base import GameError
+from backend.games.caixa_mesa import CaixaMesaGame
 from backend.games.flip7 import Flip7Game, calculate_hand_score
+from backend.games.imagem_acao import ImagemAcaoGame
 from backend.games.ito import ItoGame
+from backend.games.onde_estamos import OndeEstamosGame
+from backend.games.parlamento import ParlamentoGame
+from backend.games.placar import PlacarGame
 from backend.games.resistance import ResistanceGame
 from backend.games.sintonia import SintoniaGame
+from backend.games.sueca import SuecaGame
 from backend.main import app
 
 
@@ -377,16 +383,271 @@ def test_flip7_full_simulation_expansions_and_win_condition():
 
 
 # =============================================================================
+# 5B. IMAGEM & AÇÃO (MÍMICA) — FULL SIMULATION
+# =============================================================================
+
+def test_imagem_acao_mime_flow_secrecy_and_win():
+    game = ImagemAcaoGame()
+    state = game.create_initial_state(
+        make_players(4), options={"mode": "teams", "duration": 60, "target_score": 5}
+    )
+
+    assert state["phase"] == "ready"
+    actor_id = state["actor_id"]
+    other_id = next(p["id"] for p in state["players"] if p["id"] != actor_id)
+
+    # ONLY the actor sees the 5-word card options & secret word; others & TV see only category
+    actor_view = game.get_client_state(state, actor_id)
+    assert len(actor_view["card_options"]) == 5
+    assert [o["category"] for o in actor_view["card_options"]] == ["Ação", "Filme", "Livro", "Objeto", "Livre"]
+    assert actor_view["word"] == state["card"]["word"]
+    assert game.get_client_state(state, other_id)["word"] is None
+    assert game.get_client_state(state, other_id)["card_options"] == []
+    assert game.get_client_state(state, "tv-screen")["word"] is None
+    assert game.get_client_state(state, "tv-screen")["category"] == state["card"]["category"]
+
+    # Actor selects option #2 (Livro) -> active card & category update
+    state, _ = game.handle_action(state, actor_id, False, "select_option", {"index": 2})
+    assert state["card"]["category"] == "Livro"
+    assert state["card"]["word"] == state["card_options"][2]["word"]
+    assert game.get_client_state(state, "tv-screen")["category"] == "Livro"
+
+    # Actor rerolls card & starts timer
+    old_word = state["card"]["word"]
+    state, _ = game.handle_action(state, actor_id, False, "reroll_card", {})
+    assert state["card"]["word"] != old_word
+
+    state, _ = game.handle_action(state, actor_id, False, "start_timer", {})
+    assert state["phase"] == "acting"
+    assert state["timer_started_at"] is not None
+
+    # Team guesses correctly -> +1 pt & reveals word to everyone
+    state, status = game.handle_action(state, actor_id, False, "mark_correct", {})
+    assert status == "in_progress"
+    assert state["phase"] == "turn_result"
+    assert state["scores"]["A"] == 1
+    assert game.get_client_state(state, "tv-screen")["word"] == state["card"]["word"]
+
+    # Next turn switches to Team B
+    state, _ = game.handle_action(state, "tv-screen", False, "next_turn", {})
+    assert state["phase"] == "ready"
+    assert state["active_team"] == "B"
+    assert state["round_number"] == 2
+
+    # Missed turn gives 0 pts
+    state, _ = game.handle_action(state, state["actor_id"], False, "start_timer", {})
+    state, _ = game.handle_action(state, state["actor_id"], False, "mark_missed", {})
+    assert state["scores"]["B"] == 0
+    assert state["last_outcome"] == "missed"
+
+
+# =============================================================================
+# 5C. PLACAR (MARCADOR DE PONTOS) — SCORING & SAVED SCOREBOARDS
+# =============================================================================
+
+def test_placar_scoring_and_saved_scoreboards():
+    game = PlacarGame()
+    state = game.create_initial_state([])
+
+    # Anyone can add people who are not logged into the game
+    state, _ = game.handle_action(state, "any-user", False, "add_entry", {"name": "Alice"})
+    state, _ = game.handle_action(state, "other-user", False, "add_entry", {"name": "Bob"})
+    assert len(state["entries"]) == 2
+    alice_id = state["entries"][0]["id"]
+    bob_id = state["entries"][1]["id"]
+
+    # Add and subtract points
+    state, _ = game.handle_action(state, "any-user", False, "adjust_score", {"entry_id": alice_id, "delta": 10})
+    state, _ = game.handle_action(state, "other-user", False, "adjust_score", {"entry_id": alice_id, "delta": -3})
+    state, _ = game.handle_action(state, "other-user", False, "adjust_score", {"entry_id": bob_id, "delta": 5})
+    assert state["entries"][0]["score"] == 7
+    assert state["entries"][1]["score"] == 5
+
+    # Save, list, update, load, and delete via REST API + SQLite
+    with TestClient(app) as client:
+        save_res = client.post(
+            "/api/scoreboards",
+            json={"name": "Truco de Sexta", "entries": state["entries"]},
+        )
+        assert save_res.status_code == 200
+        saved = save_res.json()
+        assert saved["name"] == "Truco de Sexta"
+        assert len(saved["entries"]) == 2
+
+        list_res = client.get("/api/scoreboards")
+        assert list_res.status_code == 200
+        boards = list_res.json()["scoreboards"]
+        assert any(b["id"] == saved["id"] and b["name"] == "Truco de Sexta" for b in boards)
+
+        # Load saved scoreboard back into a fresh state
+        fresh = game.create_initial_state([])
+        loaded, _ = game.handle_action(
+            fresh, "any-user", False, "load_board", {"name": saved["name"], "entries": saved["entries"]}
+        )
+        assert loaded["board_name"] == "Truco de Sexta"
+        assert loaded["entries"][0]["score"] == 7
+
+        # Reset scores to 0
+        loaded, _ = game.handle_action(loaded, "any-user", False, "reset_scores", {})
+        assert all(e["score"] == 0 for e in loaded["entries"])
+
+        # Delete saved scoreboard
+        del_res = client.delete(f"/api/scoreboards/{saved['id']}")
+        assert del_res.status_code == 200
+
+
+# =============================================================================
+# 5D. ONDE ESTAMOS?, CAIXA DE MESA, AVATARS & GAME NIGHT
+# =============================================================================
+
+def test_onde_estamos_secrecy_voting_and_spy_guess():
+    game = OndeEstamosGame()
+    players = make_players(5)
+    state = game.create_initial_state(players)
+
+    spy_id = state["spy_ids"][0]
+    local_id = next(p["id"] for p in players if p["id"] != spy_id)
+
+    # Spy does NOT see location; local sees location + role; TV sees neither
+    assert game.get_client_state(state, spy_id)["location"] is None
+    assert game.get_client_state(state, spy_id)["is_spy"] is True
+    assert game.get_client_state(state, local_id)["location"] == state["location"]
+    assert game.get_client_state(state, "tv-screen")["location"] is None
+
+    # Spy guesses correctly -> spies win
+    s_win, _ = game.handle_action(state, spy_id, False, "spy_guess", {"location": state["location"]})
+    assert s_win["phase"] == "finished"
+    assert s_win["winner"] == "spies"
+
+    # Voting catches spy -> locals win
+    state, _ = game.handle_action(state, local_id, True, "start_voting", {})
+    for p in players:
+        state, _ = game.handle_action(state, p["id"], False, "cast_vote", {"suspect_id": spy_id})
+    assert state["phase"] == "finished"
+    assert state["winner"] == "locals"
+
+
+def test_caixa_mesa_and_game_night_api():
+    game = CaixaMesaGame()
+    state = game.create_initial_state([])
+
+    state, _ = game.handle_action(state, "u1", False, "roll_dice", {"sides": 20, "count": 2, "actor_name": "Ana"})
+    assert len(state["last_roll"]["rolls"]) == 2
+    assert 2 <= state["last_roll"]["total"] <= 40
+
+    state, _ = game.handle_action(state, "u1", False, "flip_coin", {"actor_name": "Ana"})
+    assert state["last_coin"]["result"] in ("CARA", "COROA")
+
+    state, _ = game.handle_action(state, "u1", False, "pick_first", {"names": ["Ana", "Beto", "Cris"]})
+    assert state["last_pick"]["winner"] in ("Ana", "Beto", "Cris")
+
+    state, _ = game.handle_action(state, "u1", False, "split_teams", {"names": ["Ana", "Beto", "Cris", "Dani"], "num_teams": 2})
+    assert len(state["last_teams"]["teams"]) == 2
+
+    with TestClient(app) as client:
+        # Avatar persisted on login
+        login_res = client.post("/api/auth/login", json={"name": "Dino", "avatar": "🦖"})
+        assert login_res.status_code == 200
+        assert login_res.json()["avatar"] == "🦖"
+
+        # Game Night award & reset
+        client.post("/api/game-night/reset")
+        aw = client.post("/api/game-night/award", json={"names": ["Dino"], "points": 2})
+        assert aw.status_code == 200
+        entries = aw.json()["entries"]
+        assert entries[0]["name"] == "Dino"
+        assert entries[0]["points"] == 2
+        assert entries[0]["avatar"] == "🦖"
+        client.post("/api/game-night/reset")
+
+
+def test_parlamento_secreto_full_flow_and_win_conditions():
+    game = ParlamentoGame()
+    players = make_players(5)
+    state = game.create_initial_state(players)
+
+    assert state["phase"] == "nominate"
+    assert len(state["deck"]) == 17
+    pres_id = state["president_id"]
+    chanc_id = state["eligible_chancellor_ids"][0] if "eligible_chancellor_ids" in state else next(
+        p["id"] for p in players if p["id"] != pres_id
+    )
+
+    # Nominate & approve
+    state, _ = game.handle_action(state, pres_id, False, "nominate_chancellor", {"target_id": chanc_id})
+    assert state["phase"] == "vote"
+    for p in players:
+        state, _ = game.handle_action(state, p["id"], False, "cast_vote", {"vote": "yes"})
+    assert state["phase"] == "president_discard"
+    assert len(game.get_client_state(state, pres_id)["hand"]) == 3
+    assert game.get_client_state(state, chanc_id)["hand"] == []
+
+    # President discards 1, Chancellor enacts 1
+    state, _ = game.handle_action(state, pres_id, False, "president_discard", {"index": 0})
+    assert state["phase"] == "chancellor_enact"
+    assert len(game.get_client_state(state, chanc_id)["hand"]) == 2
+    state, _ = game.handle_action(state, chanc_id, False, "chancellor_enact", {"index": 0})
+    assert state["reformist_laws"] + state["authoritarian_laws"] == 1
+
+    # Executing the Secret Leader gives instant Reformist victory!
+    state["phase"] = "power"
+    state["active_power"] = "execute"
+    state["president_id"] = next(p["id"] for p in players if p["id"] != state["leader_id"])
+    state, status = game.handle_action(
+        state, state["president_id"], False, "use_power", {"target_id": state["leader_id"]}
+    )
+    assert status == "finished"
+    assert state["winner"] == "reformist"
+
+
+def test_sueca_rings_kings_cup_full_deck_and_fourth_king():
+    game = SuecaGame()
+    players = make_players(4)
+    state = game.create_initial_state(players)
+    assert len(state["deck"]) == 52
+
+    fourth_king_seen = False
+    for i in range(52):
+        pid = players[i % 4]["id"]
+        state, _ = game.handle_action(state, pid, False, "draw_card", {})
+        if state["current_card"]["is_fourth_king"]:
+            fourth_king_seen = True
+
+    assert fourth_king_seen
+    assert state["kings_drawn"] == 4
+    assert state["remaining_cards"] == 0 if "remaining_cards" in state else len(state["deck"]) == 0
+    assert state["phase"] == "finished"
+
+    # New deck resets cleanly
+    state, _ = game.handle_action(state, players[0]["id"], True, "new_deck", {})
+    assert len(state["deck"]) == 52
+    assert state["kings_drawn"] == 0
+    assert state["phase"] == "playing"
+
+
+# =============================================================================
 # 6. API, AUTH, QR, PUBLIC URL, WEBSOCKET & SQLITE PERSISTENCE TESTS
 # =============================================================================
 
 def test_api_catalog_qr_and_login_persistence():
     with TestClient(app) as client:
-        # All 5 games registered in catalog
+        # All 6 games registered in catalog
         games_res = client.get("/api/games")
         assert games_res.status_code == 200
         game_types = {g["game_type"] for g in games_res.json()["games"]}
-        assert game_types == {"ito", "resistance", "sintonia", "artista_falso", "flip7"}
+        assert game_types == {
+            "ito",
+            "resistance",
+            "sintonia",
+            "artista_falso",
+            "flip7",
+            "imagem_acao",
+            "onde_estamos",
+            "parlamento",
+            "sueca",
+            "placar",
+            "caixa_mesa",
+        }
 
         # QR endpoint returns valid PNG
         qr_res = client.get("/api/qr?url=https://mangue.trycloudflare.com")

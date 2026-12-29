@@ -29,6 +29,13 @@ async def init_db() -> None:
                 "ALTER TABLE room_members ADD COLUMN is_screen BOOLEAN NOT NULL DEFAULT 0"
             )
 
+        p_cols = await conn.exec_driver_sql("PRAGMA table_info(players)")
+        p_col_names = {row[1] for row in p_cols.fetchall()}
+        if "avatar" not in p_col_names:
+            await conn.exec_driver_sql(
+                "ALTER TABLE players ADD COLUMN avatar VARCHAR(16) NOT NULL DEFAULT '🦊'"
+            )
+
     # Ensure default rooms exist for each registered game
     async with AsyncSessionLocal() as session:
         from sqlalchemy import select

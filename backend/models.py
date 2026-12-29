@@ -15,6 +15,7 @@ class Player(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     name_normalized: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    avatar: Mapped[str] = mapped_column(String(16), default="🦊", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -60,3 +61,25 @@ class MatchEvent(Base):
     action_type: Mapped[str] = mapped_column(String(64), nullable=False)
     payload_json: Mapped[str] = mapped_column(Text, default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SavedScoreboard(Base):
+    __tablename__ = "saved_scoreboards"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    name_normalized: Mapped[str] = mapped_column(String(80), unique=True, index=True, nullable=False)
+    entries_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class GameNightEntry(Base):
+    __tablename__ = "game_night_entries"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    name_normalized: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    avatar: Mapped[str] = mapped_column(String(16), default="🦊", nullable=False)
+    points: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    wins: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

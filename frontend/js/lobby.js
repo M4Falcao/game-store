@@ -34,6 +34,7 @@ window.LobbyView = {
           <li class="player-row">
             <div class="player-row-left">
               <span class="status-dot ${m.is_connected ? "online" : "offline"}"></span>
+              <span class="player-avatar">${window.escapeHtml(m.avatar || "🦊")}</span>
               <span class="player-name">${window.escapeHtml(m.name)}</span>
               ${badges.join(" ")}
             </div>
@@ -85,6 +86,24 @@ window.LobbyView = {
         `
         : "";
 
+    if (window._iaMode === undefined) window._iaMode = "teams";
+    if (window._iaDuration === undefined) window._iaDuration = 60;
+    if (window._iaTarget === undefined) window._iaTarget = 10;
+
+    const imagemAcaoOptionsSelector =
+      you.is_host && game.game_type === "imagem_acao"
+        ? `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <button type="button" class="btn ${window._iaMode === "teams" ? "btn-primary" : "btn-ghost"} btn-sm" data-ia-mode="teams">2 TIMES</button>
+            <button type="button" class="btn ${window._iaMode === "individual" ? "btn-primary" : "btn-ghost"} btn-sm" data-ia-mode="individual">INDIVIDUAL</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+            <button type="button" class="btn ${window._iaDuration === 60 ? "btn-primary" : "btn-ghost"} btn-sm" data-ia-dur="60">60 SEG</button>
+            <button type="button" class="btn ${window._iaDuration === 90 ? "btn-primary" : "btn-ghost"} btn-sm" data-ia-dur="90">90 SEG</button>
+          </div>
+        `
+        : "";
+
     const sintoniaModeSelector =
       you.is_host && game.game_type === "sintonia"
         ? `
@@ -122,6 +141,7 @@ window.LobbyView = {
           <div>
             ${sintoniaModeSelector}
             ${flip7OptionsSelector}
+            ${imagemAcaoOptionsSelector}
             ${
               you.is_host
                 ? `<button id="btn-start-match" class="btn ${
@@ -158,6 +178,20 @@ window.LobbyView = {
       });
     });
 
+    container.querySelectorAll("[data-ia-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window._iaMode = btn.dataset.iaMode;
+        this.render(container, data, send);
+      });
+    });
+
+    container.querySelectorAll("[data-ia-dur]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window._iaDuration = Number(btn.dataset.iaDur);
+        this.render(container, data, send);
+      });
+    });
+
     container.querySelector("#btn-toggle-screen")?.addEventListener("click", () => {
       send({ type: "toggle_screen" });
     });
@@ -170,6 +204,12 @@ window.LobbyView = {
         options = {
           expansion: window._flip7Expansion,
           target_score: window._flip7Target,
+        };
+      } else if (game.game_type === "imagem_acao") {
+        options = {
+          mode: window._iaMode,
+          duration: window._iaDuration,
+          target_score: window._iaTarget,
         };
       }
       send({ type: "start_match", options });

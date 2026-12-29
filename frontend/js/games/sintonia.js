@@ -1,6 +1,82 @@
 window._sintoniaHideTarget = false;
+window._sintoniaFxPrev = null;
 
 window.SintoniaGameView = {
+  _triggerFeedback(state, container) {
+    const FX = window.MangueFX;
+    if (!FX) return;
+    const pairKey = `${state.pair?.left || ""}|${state.pair?.right || ""}`;
+    const prev = window._sintoniaFxPrev;
+    window._sintoniaFxPrev = {
+      round: state.round_number,
+      phase: state.phase,
+      pairKey,
+      pts: state.last_points,
+    };
+    if (!prev) return;
+
+    if (state.phase === "reveal" && prev.phase !== "reveal") {
+      const pts = state.last_points ?? 0;
+      if (pts >= 4) {
+        FX.showSplash({
+          icon: "🎯",
+          title: "NA MOSCA! +4 PTS",
+          subtitle: "Sintonia absoluta!",
+          tone: "yellow",
+          sound: "victory",
+          confetti: true,
+          flash: "yellow",
+          holdMs: 1450,
+        });
+      } else if (pts === 3) {
+        FX.showSplash({
+          icon: "🔥",
+          title: "MUITO PERTO! +3 PTS",
+          subtitle: "Ótima leitura!",
+          tone: "cyan",
+          sound: "revealOk",
+          flash: "cyan",
+          holdMs: 1150,
+        });
+      } else if (pts === 2) {
+        FX.showSplash({
+          icon: "👍",
+          title: "+2 PONTOS!",
+          subtitle: "Na beiradinha!",
+          tone: "green",
+          sound: "revealOk",
+          holdMs: 1050,
+        });
+      } else {
+        FX.showSplash({
+          icon: "😬",
+          title: "0 PONTOS!",
+          subtitle: "Passou longe dessa vez!",
+          tone: "red",
+          sound: "bustBoom",
+          flash: "red",
+          holdMs: 1200,
+        });
+        FX.shake(container.querySelector(".sintonia-svg"));
+      }
+      return;
+    }
+    if (state.phase === "guessing" && prev.phase === "psychic_peek") {
+      FX.showSplash({
+        icon: "🎛",
+        title: "GIRE O PONTEIRO!",
+        subtitle: "Debatam e travem a resposta na tela.",
+        tone: "yellow",
+        sound: "turn",
+        holdMs: 950,
+      });
+      return;
+    }
+    if (pairKey !== prev.pairKey || state.round_number !== prev.round) {
+      FX.swoosh();
+      container.querySelectorAll(".concept-card").forEach((el) => FX.pop(el));
+    }
+  },
   // Convert 0..100 scale to SVG semicircle angle in radians (0 = PI left, 100 = 0 right)
   _valToRad(val) {
     const clamped = Math.max(0, Math.min(100, val));
@@ -47,26 +123,26 @@ window.SintoniaGameView = {
       const pos2R = target + 14.5 <= 98 ? labelPos(target + 14.5, r * 0.76) : null;
 
       wedgesHtml = `
-        <path d="${p2}" fill="rgba(255, 46, 147, 0.72)" />
-        <path d="${p3}" fill="rgba(0, 240, 255, 0.82)" />
-        <path d="${p4}" fill="#fcee0a" />
-        <text x="${pos4.x}" y="${pos4.y}" fill="#060914" font-size="14" font-weight="900" font-family="Orbitron, sans-serif" text-anchor="middle" dominant-baseline="middle">4</text>
-        ${pos3L ? `<text x="${pos3L.x}" y="${pos3L.y}" fill="#060914" font-size="12" font-weight="800" font-family="Orbitron, sans-serif" text-anchor="middle" dominant-baseline="middle">3</text>` : ""}
-        ${pos3R ? `<text x="${pos3R.x}" y="${pos3R.y}" fill="#060914" font-size="12" font-weight="800" font-family="Orbitron, sans-serif" text-anchor="middle" dominant-baseline="middle">3</text>` : ""}
-        ${pos2L ? `<text x="${pos2L.x}" y="${pos2L.y}" fill="#ffffff" font-size="11" font-weight="800" font-family="Orbitron, sans-serif" text-anchor="middle" dominant-baseline="middle">2</text>` : ""}
-        ${pos2R ? `<text x="${pos2R.x}" y="${pos2R.y}" fill="#ffffff" font-size="11" font-weight="800" font-family="Orbitron, sans-serif" text-anchor="middle" dominant-baseline="middle">2</text>` : ""}
+        <path d="${p2}" fill="#ff595e" stroke="#14141a" stroke-width="2" />
+        <path d="${p3}" fill="#3b82f6" stroke="#14141a" stroke-width="2" />
+        <path d="${p4}" fill="#ffd23f" stroke="#14141a" stroke-width="2" />
+        <text x="${pos4.x}" y="${pos4.y}" fill="#14141a" font-size="15" font-weight="800" font-family="Space Grotesk, sans-serif" text-anchor="middle" dominant-baseline="middle">4</text>
+        ${pos3L ? `<text x="${pos3L.x}" y="${pos3L.y}" fill="#ffffff" font-size="13" font-weight="800" font-family="Space Grotesk, sans-serif" text-anchor="middle" dominant-baseline="middle">3</text>` : ""}
+        ${pos3R ? `<text x="${pos3R.x}" y="${pos3R.y}" fill="#ffffff" font-size="13" font-weight="800" font-family="Space Grotesk, sans-serif" text-anchor="middle" dominant-baseline="middle">3</text>` : ""}
+        ${pos2L ? `<text x="${pos2L.x}" y="${pos2L.y}" fill="#ffffff" font-size="12" font-weight="800" font-family="Space Grotesk, sans-serif" text-anchor="middle" dominant-baseline="middle">2</text>` : ""}
+        ${pos2R ? `<text x="${pos2R.x}" y="${pos2R.y}" fill="#ffffff" font-size="12" font-weight="800" font-family="Space Grotesk, sans-serif" text-anchor="middle" dominant-baseline="middle">2</text>` : ""}
       `;
     }
 
-    // Subtle radial ticks
+    // Crisp radial ticks
     let ticksHtml = "";
     for (let v = 10; v <= 90; v += 10) {
       const rad = this._valToRad(v);
-      const x1 = (cx + (r - 8) * Math.cos(rad)).toFixed(1);
-      const y1 = (cy - (r - 8) * Math.sin(rad)).toFixed(1);
+      const x1 = (cx + (r - 10) * Math.cos(rad)).toFixed(1);
+      const y1 = (cy - (r - 10) * Math.sin(rad)).toFixed(1);
       const x2 = (cx + r * Math.cos(rad)).toFixed(1);
       const y2 = (cy - r * Math.sin(rad)).toFixed(1);
-      ticksHtml += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(237,245,255,0.22)" stroke-width="1.5" />`;
+      ticksHtml += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(20,20,26,0.35)" stroke-width="2" />`;
     }
 
     let needleHtml = "";
@@ -75,18 +151,19 @@ window.SintoniaGameView = {
       const nx = (cx + (r - 6) * Math.cos(rad)).toFixed(2);
       const ny = (cy - (r - 6) * Math.sin(rad)).toFixed(2);
       needleHtml = `
-        <line id="sintonia-needle-line" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#ff2e93" stroke-width="5" stroke-linecap="round" />
-        <circle id="sintonia-needle-tip" cx="${nx}" cy="${ny}" r="6" fill="#fcee0a" stroke="#060914" stroke-width="2" />
+        <line id="sintonia-needle-line" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#14141a" stroke-width="6" stroke-linecap="round" />
+        <circle id="sintonia-needle-tip" cx="${nx}" cy="${ny}" r="7.5" fill="#ff4d8d" stroke="#14141a" stroke-width="2.5" />
       `;
     }
 
     return `
       <svg id="sintonia-svg" class="sintonia-svg ${interactive ? "interactive" : ""}" viewBox="0 0 400 220" role="img" aria-label="Semicírculo Sintonia">
-        <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z" fill="rgba(13, 20, 38, 0.95)" stroke="rgba(0, 240, 255, 0.45)" stroke-width="2" />
+        <path d="M ${cx - r + 4} ${cy + 4} A ${r} ${r} 0 0 1 ${cx + r + 4} ${cy + 4} Z" fill="#14141a" />
+        <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z" fill="#fffdf7" stroke="#14141a" stroke-width="3.5" />
         ${wedgesHtml}
         ${ticksHtml}
         ${needleHtml}
-        <circle cx="${cx}" cy="${cy}" r="14" fill="#0f172d" stroke="#00f0ff" stroke-width="3" />
+        <circle cx="${cx}" cy="${cy}" r="15" fill="#ffd23f" stroke="#14141a" stroke-width="3.5" />
       </svg>
     `;
   },
@@ -356,6 +433,7 @@ window.SintoniaGameView = {
         tip.setAttribute("cx", nx);
         tip.setAttribute("cy", ny);
       }
+      if (window.MangueFX) window.MangueFX.tick();
       return clamped;
     };
 
@@ -425,5 +503,7 @@ window.SintoniaGameView = {
     container.querySelector("#sin-next-round")?.addEventListener("click", () => {
       send({ type: "game_action", action: "next_round", payload: {} });
     });
+
+    this._triggerFeedback(state, container);
   },
 };

@@ -1,6 +1,83 @@
 window._resHideSecret = false;
+window._resFxPrev = null;
 
 window.ResistanceGameView = {
+  _triggerFeedback(state, you, container) {
+    const FX = window.MangueFX;
+    if (!FX) return;
+    const histLen = (state.mission_history || []).length;
+    const teamKey = (state.proposed_team || []).join(",");
+    const prev = window._resFxPrev;
+    window._resFxPrev = {
+      phase: state.phase,
+      histLen,
+      teamKey,
+      winner: state.winner,
+    };
+    if (!prev) return;
+
+    if (state.phase === "finished" && prev.phase !== "finished") {
+      const resWon = state.winner === "resistance";
+      const iWon = you.is_screen || !state.my_role || state.winner === state.my_role;
+      FX.showCardReveal({
+        eyebrow: "FIM DE JOGO",
+        value: resWon ? "🛡" : "☠",
+        subtitle: resWon ? "A RESISTÊNCIA VENCEU!" : "OS ESPIÕES VENCERAM!",
+        tone: resWon ? "cyan" : "pink",
+        onFlipSound: iWon ? "victory" : "defeat",
+        confetti: iWon,
+        flash: resWon ? "cyan" : "red",
+        suspenseMs: 420,
+        holdMs: 1700,
+      });
+      return;
+    }
+    if (histLen > prev.histLen) {
+      const latest = state.mission_history[histLen - 1];
+      const ok = latest?.outcome === "resistance";
+      FX.showCardReveal({
+        eyebrow: `MISSÃO #${histLen}`,
+        value: ok ? "🛡" : "☠",
+        subtitle: ok
+          ? "MISSÃO CONCLUÍDA!"
+          : `SABOTADA! (${latest?.fails ?? 1} FALHA${(latest?.fails ?? 1) > 1 ? "S" : ""})`,
+        tone: ok ? "cyan" : "red",
+        onFlipSound: ok ? "revealOk" : "bustBoom",
+        flash: ok ? "cyan" : "red",
+        suspenseMs: 420,
+        holdMs: 1350,
+      });
+      return;
+    }
+    if (state.phase !== prev.phase) {
+      if (state.phase === "team_vote") {
+        FX.showSplash({
+          icon: "🗳",
+          title: "HORA DE VOTAR!",
+          subtitle: "Aprove ou rejeite a equipe proposta.",
+          tone: "yellow",
+          sound: "turn",
+          holdMs: 950,
+        });
+      } else if (state.phase === "mission_vote") {
+        FX.showSplash({
+          icon: "🎯",
+          title: "MISSÃO EM CURSO",
+          subtitle: "Agentes escolhidos votam em segredo!",
+          tone: "pink",
+          sound: "drumroll",
+          holdMs: 1050,
+        });
+      } else {
+        FX.vote();
+      }
+      return;
+    }
+    if (teamKey !== prev.teamKey) {
+      FX.place();
+    }
+  },
+
   render(container, data, send) {
     const { match, you } = data;
     const state = match.state;
@@ -365,5 +442,7 @@ window.ResistanceGameView = {
     container.querySelector("#res-back-lobby")?.addEventListener("click", () => {
       send({ type: "end_match" });
     });
+
+    this._triggerFeedback(state, you, container);
   },
 };

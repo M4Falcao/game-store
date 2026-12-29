@@ -34,6 +34,11 @@ Construída com **FastAPI + WebSockets + SQLite** gerenciada via **Conda**, roda
    - Cálculo automático completo da pontuação (incluindo bônus de **+15** ao completar 7 números diferentes / *Flip 7*).
    - No **Modo Tela**, exibe o contador de **cartas restantes no baralho somente para as cartas de número (`0` a `12`)**.
 
+6. **IMAGEM & AÇÃO** (`2–20 jogadores` — Mímica)
+   - Modos **2 Times (Time Ciano vs. Time Magenta)** ou **Individual** e cronômetro configurável (**60s** ou **90s**) no lobby.
+   - 90 cartas em 6 categorias (`Ação`, `Objeto`, `Animal`, `Personagem`, `Filme / Pop`, `Difícil`).
+   - Apenas o **Mímico** vê a palavra secreta (com toque para ocultar); a **Tela** e os celulares exibem o cronômetro sincronizado ao vivo, a categoria e o placar.
+
 ---
 
 ## Recursos Principais
