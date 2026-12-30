@@ -1,8 +1,11 @@
+import asyncio
 import io
 import json
 import os
 import re
+import time
 import uuid
+from collections import defaultdict
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -23,9 +26,14 @@ from backend.ws_manager import manager
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
+# Uma ação por vez em cada sala: o estado é lido, alterado e gravado inteiro, então
+# jogadas simultâneas (ex: todos respondendo no Quiz) se sobrescreveriam sem isto.
+_room_locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    _room_locks.clear()
     await init_db()
     yield
     await engine.dispose()
@@ -619,7 +627,10 @@ async def ws_room(ws: WebSocket, room_id: str, player_id: str = Query(...)):
                 continue
 
             try:
-                await _handle_room_message(room_id, player_id, msg_type, msg)
+                # Hora de chegada, antes de esperar a vez na fila da sala
+                received_at = time.time()
+                async with _room_locks[room_id]:
+                    await _handle_room_message(room_id, player_id, msg_type, msg, received_at)
             except GameError as exc:
                 await manager.send_json(ws, {"type": "error", "message": str(exc)})
             except Exception as exc:
@@ -642,7 +653,9 @@ async def ws_room(ws: WebSocket, room_id: str, player_id: str = Query(...)):
             await _broadcast_hub_update()
 
 
-async def _handle_room_message(room_id: str, player_id: str, msg_type: str, msg: dict[str, Any]) -> None:
+async def _handle_room_message(
+    room_id: str, player_id: str, msg_type: str, msg: dict[str, Any], received_at: float
+) -> None:
     game = get_game(room_id)
 
     async with AsyncSessionLocal() as session:
@@ -717,7 +730,7 @@ async def _handle_room_message(room_id: str, player_id: str, msg_type: str, msg:
                 player_id=player_id,
                 is_host=is_host,
                 action=action,
-                payload=payload,
+                payload={**payload, "received_at": received_at},
             )
 
             match.state_json = json.dumps(new_state, ensure_ascii=False)

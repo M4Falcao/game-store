@@ -18,6 +18,7 @@ from backend.games.ito import ItoGame
 from backend.games.onde_estamos import OndeEstamosGame
 from backend.games.parlamento import ParlamentoGame
 from backend.games.placar import PlacarGame
+from backend.games.quiz import QuizGame
 from backend.games.resistance import ResistanceGame
 from backend.games.sintonia import SintoniaGame
 from backend.games.sueca import SuecaGame
@@ -626,12 +627,108 @@ def test_sueca_rings_kings_cup_full_deck_and_fourth_king():
 
 
 # =============================================================================
+# QUIZ DO MESTRE
+# =============================================================================
+
+QUIZ_ASK = {"question": "Capital de PE?", "options": ["Recife", "Natal", "Olinda", "Caruaru"], "correct_index": 0}
+
+
+def test_quiz_speed_scoring_secrecy_and_full_flow():
+    game = QuizGame()
+    state = game.create_initial_state(make_players(4), {"duration": 20})
+
+    # Só o Mestre pergunta, com 4 opções distintas e a certa marcada
+    with pytest.raises(GameError):
+        game.handle_action(state, "p2", False, "ask", QUIZ_ASK)
+    for bad in ({"question": " "}, {"options": ["a", "b", "c"]}, {"options": ["a", "A", "b", "c"]}, {"correct_index": None}):
+        with pytest.raises(GameError):
+            game.handle_action(state, "p1", True, "ask", {**QUIZ_ASK, **bad})
+    state, _ = game.handle_action(state, "p1", True, "ask", QUIZ_ASK)
+    t0 = state["started_at"]
+
+    def answer(st, pid, choice, at):
+        payload = {"choice": choice, "question_number": st["question_number"], "received_at": t0 + at}
+        return game.handle_action(st, pid, False, "answer", payload)[0]
+
+    # A resposta certa não vaza para jogadores nem para a Tela
+    assert game.get_client_state(state, "p2")["correct_index"] is None
+    assert game.get_client_state(state, "tv")["correct_index"] is None
+    assert game.get_client_state(state, "p1")["correct_index"] == 0
+
+    with pytest.raises(GameError):
+        answer(state, "p1", 0, 1)  # autor não responde
+    with pytest.raises(GameError):
+        answer(state, "p2", 0, 21)  # fora do tempo
+    state = answer(state, "p2", 0, 0)
+    with pytest.raises(GameError):
+        answer(state, "p2", 1, 1)  # resposta única
+    state = answer(state, "p3", 0, 10)
+    assert game.get_client_state(state, "p2")["my_points"] is None
+    state = answer(state, "p4", 1, 1)
+
+    # Todos responderam: revela sozinho, mais rápido ganha mais
+    assert state["phase"] == "reveal"
+    assert state["scores"] == {"p1": 0, "p2": 1000, "p3": 750, "p4": 0}
+    assert game.get_client_state(state, "p4")["option_counts"] == [2, 1, 0, 0]
+
+    state, _ = game.handle_action(state, "p1", True, "next_question", {})
+    state, _ = game.handle_action(state, "p1", True, "ask", QUIZ_ASK)
+    t0 = state["started_at"]
+
+    # Fim do tempo é validado pelo servidor e ignora avisos de pergunta antiga
+    for number, at, phase in ((2, 5, "question"), (1, 25, "question"), (2, 20, "reveal"), (2, 21, "reveal")):
+        state, _ = game.handle_action(
+            state, "p3", False, "time_up", {"question_number": number, "received_at": t0 + at}
+        )
+        assert state["phase"] == phase
+    assert state["scores"]["p2"] == 1000
+
+    state, status = game.handle_action(state, "p1", True, "finish", {})
+    assert status == "finished"
+    assert game.get_client_state(state, "p2")["ranking"][0]["id"] == "p2"
+    state, status = game.handle_action(state, "p1", True, "restart", {})
+    assert status == "in_progress" and set(state["scores"].values()) == {0}
+
+
+def test_quiz_simultaneous_answers_are_not_lost():
+    with TestClient(app) as client:
+        ids = [client.post("/api/auth/login", json={"name": f"Quiz{i}"}).json()["player_id"] for i in range(9)]
+        sockets = [client.websocket_connect(f"/ws/rooms/quiz?player_id={pid}").__enter__() for pid in ids]
+        try:
+            def wait_for(ws, cond):
+                while True:
+                    msg = ws.receive_json()
+                    assert msg["type"] != "error", msg
+                    if cond(msg):
+                        return msg
+
+            wait_for(sockets[0], lambda m: len(m["room"]["members"]) == 9)
+            sockets[0].send_json({"type": "start_match"})
+            sockets[0].send_json({"type": "game_action", "action": "ask", "payload": QUIZ_ASK})
+            for ws in sockets[1:]:
+                wait_for(ws, lambda m: m["match"] and m["match"]["state"]["phase"] == "question")
+            for ws in sockets[1:]:
+                ws.send_json({"type": "game_action", "action": "answer", "payload": {"choice": 0, "question_number": 1}})
+            final = wait_for(sockets[0], lambda m: m["match"] and m["match"]["state"]["phase"] == "reveal")
+            assert final["match"]["state"]["option_counts"] == [8, 0, 0, 0]
+        finally:
+            # Fecha um por vez e espera a desconexão ser gravada: o TestClient cancelaria
+            # a escrita no meio e deixaria a thread do SQLite presa.
+            with client.websocket_connect("/ws/hub") as hub:
+                for left, ws in reversed(list(enumerate(sockets))):
+                    ws.close()
+                    while next(g for g in hub.receive_json()["games"] if g["game_type"] == "quiz")["online_count"] != left:
+                        pass
+                    ws.__exit__(None, None, None)
+
+
+# =============================================================================
 # 6. API, AUTH, QR, PUBLIC URL, WEBSOCKET & SQLITE PERSISTENCE TESTS
 # =============================================================================
 
 def test_api_catalog_qr_and_login_persistence():
     with TestClient(app) as client:
-        # All 6 games registered in catalog
+        # All games registered in catalog
         games_res = client.get("/api/games")
         assert games_res.status_code == 200
         game_types = {g["game_type"] for g in games_res.json()["games"]}
@@ -645,6 +742,7 @@ def test_api_catalog_qr_and_login_persistence():
             "onde_estamos",
             "parlamento",
             "sueca",
+            "quiz",
             "placar",
             "caixa_mesa",
         }

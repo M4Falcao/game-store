@@ -114,6 +114,22 @@ window.LobbyView = {
         `
         : "";
 
+    if (window._quizDuration === undefined) window._quizDuration = 20;
+
+    const quizOptionsSelector =
+      you.is_host && game.game_type === "quiz"
+        ? `
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
+            ${[10, 20, 30]
+              .map(
+                (sec) =>
+                  `<button type="button" class="btn ${window._quizDuration === sec ? "btn-primary" : "btn-ghost"} btn-sm" data-quiz-dur="${sec}">${sec} SEG</button>`
+              )
+              .join("")}
+          </div>
+        `
+        : "";
+
     container.innerHTML = `
       <div class="lobby-grid">
         <div class="cyber-panel ${accentClass}">
@@ -142,6 +158,7 @@ window.LobbyView = {
             ${sintoniaModeSelector}
             ${flip7OptionsSelector}
             ${imagemAcaoOptionsSelector}
+            ${quizOptionsSelector}
             ${
               you.is_host
                 ? `<button id="btn-start-match" class="btn ${
@@ -192,6 +209,13 @@ window.LobbyView = {
       });
     });
 
+    container.querySelectorAll("[data-quiz-dur]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window._quizDuration = Number(btn.dataset.quizDur);
+        this.render(container, data, send);
+      });
+    });
+
     container.querySelector("#btn-toggle-screen")?.addEventListener("click", () => {
       send({ type: "toggle_screen" });
     });
@@ -211,6 +235,8 @@ window.LobbyView = {
           duration: window._iaDuration,
           target_score: window._iaTarget,
         };
+      } else if (game.game_type === "quiz") {
+        options = { duration: window._quizDuration };
       }
       send({ type: "start_match", options });
     });

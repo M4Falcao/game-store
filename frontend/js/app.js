@@ -198,6 +198,7 @@
       onde_estamos: { accent: "game-accent-pink", btn: "btn-pink" },
       parlamento: { accent: "game-accent-pink", btn: "btn-pink" },
       sueca: { accent: "game-accent-yellow", btn: "btn-primary" },
+      quiz: { accent: "game-accent-purple", btn: "btn-purple" },
       placar: { accent: "game-accent-orange", btn: "btn-primary" },
       caixa_mesa: { accent: "game-accent-blue", btn: "btn-blue" },
     };
@@ -350,6 +351,8 @@
       window.ParlamentoGameView.render(stage, data, sendRoomMsg);
     } else if (room.game.game_type === "sueca") {
       window.SuecaGameView.render(stage, data, sendRoomMsg);
+    } else if (room.game.game_type === "quiz") {
+      window.QuizGameView.render(stage, data, sendRoomMsg);
     } else if (room.game.game_type === "placar") {
       window.PlacarGameView.render(stage, data, sendRoomMsg);
     } else if (room.game.game_type === "caixa_mesa") {

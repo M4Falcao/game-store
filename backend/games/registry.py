@@ -7,6 +7,7 @@ from backend.games.ito import ItoGame
 from backend.games.onde_estamos import OndeEstamosGame
 from backend.games.parlamento import ParlamentoGame
 from backend.games.placar import PlacarGame
+from backend.games.quiz import QuizGame
 from backend.games.resistance import ResistanceGame
 from backend.games.sintonia import SintoniaGame
 from backend.games.sueca import SuecaGame
@@ -21,6 +22,7 @@ GAME_REGISTRY: dict[str, BaseGame] = {
     "onde_estamos": OndeEstamosGame(),
     "parlamento": ParlamentoGame(),
     "sueca": SuecaGame(),
+    "quiz": QuizGame(),
     "placar": PlacarGame(),
     "caixa_mesa": CaixaMesaGame(),
 }

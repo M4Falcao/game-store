@@ -124,6 +124,12 @@ game-store/
 - Baralho com 90 cartas de mímica em 6 categorias (`Ação`, `Objeto`, `Animal`, `Personagem`, `Filme / Pop`, `Difícil`).
 - Apenas o **Mímico** vê a palavra secreta (com toque para ocultar) e controla o início do cronômetro sincronizado; o **Modo Tela** exibe o placar, a categoria e o cronômetro gigante sem vazar a palavra até o fim do turno.
 
+### Quiz do Mestre (`backend/games/quiz.py` + `frontend/js/games/quiz.js`)
+- `2–30` pessoas (contando o Mestre) e tempo por pergunta de `10s`, `20s` ou `30s`, escolhido no lobby.
+- **Apenas o Mestre** escreve a pergunta e as 4 opções e marca a certa (é o único jogo em que digitar faz parte da regra). Quem escreveu não responde aquela pergunta.
+- Cada jogador responde uma única vez tocando em um dos 4 quadrados coloridos. Acerto vale de `1000` (na hora) a `500` pontos (no fim do tempo); erro vale `0`.
+- Vale a hora em que a resposta chega ao servidor. A resposta certa só vai para os celulares e para o **Modo Tela** na revelação, que ocorre quando todos respondem, o tempo acaba ou o Mestre revela.
+
 ---
 
 ## 7. Como Adicionar um Novo Jogo

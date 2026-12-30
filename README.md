@@ -39,6 +39,10 @@ Construída com **FastAPI + WebSockets + SQLite** gerenciada via **Conda**, roda
    - 90 cartas em 6 categorias (`Ação`, `Objeto`, `Animal`, `Personagem`, `Filme / Pop`, `Difícil`).
    - Apenas o **Mímico** vê a palavra secreta (com toque para ocultar); a **Tela** e os celulares exibem o cronômetro sincronizado ao vivo, a categoria e o placar.
 
+7. **QUIZ DO MESTRE** (`2–30 pessoas`, contando o Mestre)
+   - O **Mestre** escreve a pergunta e 4 opções e marca a certa; os outros respondem tocando em um dos **4 quadrados coloridos**.
+   - Quem acerta mais rápido ganha mais: de **1000** a **500 pts**. Tempo por pergunta de **10s**, **20s** ou **30s** no lobby.
+
 ---
 
 ## Recursos Principais
