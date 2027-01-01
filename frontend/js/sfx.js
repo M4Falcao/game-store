@@ -119,7 +119,8 @@
       muted = Boolean(val);
       localStorage.setItem(STORAGE_MUTED, muted ? "1" : "0");
       this._syncToggleButton();
-      if (!muted) this.click();
+      if (muted) this.stopTensionMusic();
+      else this.click();
     },
 
     toggleMute() {
@@ -327,6 +328,107 @@
     coinFlip() {
       tone({ freq: 1760, endFreq: 2637, type: "sine", duration: 0.28, volume: 0.11, delay: 0 });
       tone({ freq: 2349, endFreq: 1975, type: "sine", duration: 0.22, volume: 0.09, delay: 0.12 });
+    },
+
+    // 🕳️ Trapdoor open + falling whistle + deep pit boom (Acerte ou Caia!)
+    trapdoorFall() {
+      // Mechanical trapdoor latch click
+      noiseBurst({ duration: 0.05, volume: 0.14, filterType: "bandpass", freq: 1100, delay: 0 });
+      // Descending fall whistle
+      tone({ freq: 740, endFreq: 110, type: "sine", duration: 0.55, volume: 0.15, delay: 0.04 });
+      tone({ freq: 520, endFreq: 85, type: "triangle", duration: 0.52, volume: 0.1, delay: 0.06 });
+      // Deep pit impact boom
+      tone({ freq: 120, endFreq: 38, type: "sine", duration: 0.35, volume: 0.24, delay: 0.56 });
+      noiseBurst({ duration: 0.2, volume: 0.15, filterType: "lowpass", freq: 480, delay: 0.56 });
+    },
+
+    // 🎵 Accelerating TV quiz tension music loop (progress: 0.0 -> 1.0)
+    _tensionTimer: null,
+    _tensionStep: 0,
+    _tensionActive: false,
+
+    stopTensionMusic() {
+      this._tensionActive = false;
+      if (this._tensionTimer) {
+        clearTimeout(this._tensionTimer);
+        this._tensionTimer = null;
+      }
+    },
+
+    startTensionMusic(getProgressFn) {
+      this.stopTensionMusic();
+      this._tensionActive = true;
+      this._tensionStep = 0;
+
+      // Tense minor bass ostinato (A2, A2, C3, E2, A2, G2, E2, G2)
+      const bassPattern = [110.0, 110.0, 130.81, 82.41, 110.0, 98.0, 82.41, 98.0];
+      const highPulse = [440.0, 523.25, 493.88, 659.25];
+
+      const scheduleNext = () => {
+        if (!this._tensionActive) return;
+        let progress = 0;
+        try {
+          progress = Math.max(0, Math.min(1, Number(getProgressFn ? getProgressFn() : 0) || 0));
+        } catch (_) {
+          progress = 0;
+        }
+
+        if (!muted) {
+          const step = this._tensionStep;
+          // Pitch rises slightly in the final stretch for extra adrenaline
+          const pitchMult = progress > 0.8 ? 1.122 : progress > 0.55 ? 1.059 : 1.0;
+          const bassFreq = bassPattern[step % bassPattern.length] * pitchMult;
+
+          // Deep synth bass pulse
+          tone({
+            freq: bassFreq,
+            endFreq: bassFreq * 0.96,
+            type: "triangle",
+            duration: 0.13,
+            volume: 0.095 + progress * 0.045,
+          });
+
+          // Heartbeat kick on beats 0 and 4 (and every 2 beats when urgent)
+          const kickDiv = progress > 0.65 ? 2 : 4;
+          if (step % kickDiv === 0) {
+            tone({
+              freq: 105,
+              endFreq: 44,
+              type: "sine",
+              duration: 0.11,
+              volume: 0.12 + progress * 0.05,
+            });
+          }
+
+          // Crisp rhythmic hi-hat / clock tick as tension climbs
+          if (progress > 0.25 || step % 2 === 1) {
+            noiseBurst({
+              duration: 0.022,
+              volume: 0.025 + progress * 0.045,
+              filterType: "highpass",
+              freq: 3600,
+            });
+          }
+
+          // Urgent synth staccato accent in the final 35%
+          if (progress > 0.65 && step % 2 === 0) {
+            const hiFreq = highPulse[(step >> 1) % highPulse.length] * pitchMult;
+            tone({
+              freq: hiFreq,
+              type: "sine",
+              duration: 0.06,
+              volume: 0.045 + (progress - 0.65) * 0.08,
+            });
+          }
+        }
+
+        this._tensionStep += 1;
+        // Accelerates smoothly from 340ms/step (~88 BPM) down to 135ms/step (~222 BPM)
+        const nextMs = Math.round(340 - progress * progress * 205);
+        this._tensionTimer = setTimeout(scheduleNext, Math.max(125, nextMs));
+      };
+
+      scheduleNext();
     },
 
     playSoundboard(soundId, senderName = "", senderAvatar = "") {

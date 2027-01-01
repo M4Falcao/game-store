@@ -35,23 +35,27 @@ window.HanabiGameView = {
       return;
     }
 
-    const kind = state.last_action?.kind;
-    if (kind === "play_ok") {
-      FX.revealOk();
-      if (state.last_action?.card?.number === 5) {
-        FX.flash("yellow");
-      }
-    } else if (kind === "play_fail") {
-      FX.bustBoom();
-      FX.flash("red");
-    } else if (kind === "clue") {
-      if (state.last_action?.target_id === you.player_id) {
-        FX.turnStart();
-      } else {
+    try {
+      const kind = state.last_action?.kind;
+      if (kind === "play_ok") {
+        FX.revealOk();
+        if (state.last_action?.card?.number === 5 && typeof FX.screenFlash === "function") {
+          FX.screenFlash("yellow");
+        }
+      } else if (kind === "play_fail") {
+        FX.bustBoom();
+        if (typeof FX.screenFlash === "function") FX.screenFlash("red");
+      } else if (kind === "clue") {
+        if (state.last_action?.target_id === you.player_id) {
+          if (typeof FX.turn === "function") FX.turn();
+        } else {
+          FX.place();
+        }
+      } else if (kind === "discard") {
         FX.place();
       }
-    } else if (kind === "discard") {
-      FX.place();
+    } catch (err) {
+      console.error("Hanabi FX error:", err);
     }
   },
 

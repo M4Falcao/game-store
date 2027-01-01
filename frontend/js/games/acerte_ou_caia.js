@@ -1,5 +1,6 @@
 window._aocTimerInterval = null;
 window._aocHideAnswer = false;
+window._aocMusicEnabled = true;
 window._aocFxPrev = null;
 
 window.AcerteOuCaiaGameView = {
@@ -7,6 +8,9 @@ window.AcerteOuCaiaGameView = {
     if (window._aocTimerInterval) {
       clearInterval(window._aocTimerInterval);
       window._aocTimerInterval = null;
+    }
+    if (window.MangueFX && typeof window.MangueFX.stopTensionMusic === "function") {
+      window.MangueFX.stopTensionMusic();
     }
   },
 
@@ -44,47 +48,65 @@ window.AcerteOuCaiaGameView = {
   _triggerFeedback(state) {
     const FX = window.MangueFX;
     if (!FX) return;
-    const key = `${state.round_number}:${state.phase}:${state.eliminated_ids.length}:${state.pot}:${state.final_solved}:${state.last_event}`;
-    const prev = window._aocFxPrev;
-    window._aocFxPrev = {
-      key,
-      phase: state.phase,
-      elimCount: state.eliminated_ids.length,
-      solved: state.final_solved,
-      lastOk: state.last_answer_reveal?.ok ?? null,
-    };
-    if (!prev || prev.key === key) return;
+    try {
+      const qText = state.current_question?.question || "";
+      const key = `${state.round_number}:${state.phase}:${state.eliminated_ids.length}:${state.pot}:${state.final_solved}:${qText}:${state.last_event}`;
+      const prev = window._aocFxPrev;
+      window._aocFxPrev = {
+        key,
+        phase: state.phase,
+        elimCount: state.eliminated_ids.length,
+        solved: state.final_solved,
+        qText,
+        lastEvent: state.last_event || "",
+      };
+      if (!prev || prev.key === key) return;
 
-    if (state.phase === "finished" && prev.phase !== "finished") {
-      const won = state.outcome === "won_final" || state.outcome === "took_half";
-      FX.showSplash({
-        icon: won ? "🏆" : "🕳️",
-        title: won ? this._formatBrl(state.final_prize) : "CAIU NO BURACO!",
-        subtitle: state.last_event || "",
-        tone: won ? "yellow" : "red",
-        sound: won ? "victory" : "bustBoom",
-        confetti: won,
-        flash: won ? "yellow" : "red",
-        holdMs: 1800,
-      });
-      return;
-    }
-
-    if (state.eliminated_ids.length > prev.elimCount) {
-      FX.bustBoom();
-      FX.flash("red");
-    } else if (state.last_answer_reveal?.ok && (state.phase === "duel" || state.phase === "final_challenge")) {
-      FX.revealOk();
-    } else if (state.phase === "coin_result" && prev.phase === "coin_pick") {
-      const picked = state.coin?.picked;
-      const side = picked ? state.coin[picked] : null;
-      if (side && (side.kind === "bankrupt" || side.kind === "half")) {
-        FX.bustBoom();
-        FX.flash("red");
-      } else {
-        FX.revealOk();
-        FX.flash("yellow");
+      if (state.phase === "finished" && prev.phase !== "finished") {
+        const won = state.outcome === "won_final" || state.outcome === "took_half";
+        if (!won && typeof FX.trapdoorFall === "function") FX.trapdoorFall();
+        FX.showSplash({
+          icon: won ? "🏆" : "🕳️",
+          title: won ? this._formatBrl(state.final_prize) : "CAIU NO BURACO!",
+          subtitle: state.last_event || "",
+          tone: won ? "yellow" : "red",
+          sound: won ? "victory" : "bustBoom",
+          confetti: won,
+          flash: won ? "yellow" : "red",
+          holdMs: 1800,
+        });
+        return;
       }
+
+      if (state.eliminated_ids.length > prev.elimCount) {
+        if (typeof FX.trapdoorFall === "function") FX.trapdoorFall();
+        else FX.bustBoom();
+        if (typeof FX.screenFlash === "function") FX.screenFlash("red");
+      } else if (state.phase === "coin_result" && prev.phase === "coin_pick") {
+        if (typeof FX.coinFlip === "function") FX.coinFlip();
+        const picked = state.coin?.picked;
+        const side = picked ? state.coin[picked] : null;
+        if (side && (side.kind === "bankrupt" || side.kind === "half")) {
+          FX.bustBoom();
+          if (typeof FX.screenFlash === "function") FX.screenFlash("red");
+        } else {
+          FX.revealOk();
+          if (typeof FX.screenFlash === "function") FX.screenFlash("yellow");
+        }
+      } else if (
+        (state.phase === "duel" || state.phase === "final_challenge") &&
+        prev.qText &&
+        qText &&
+        qText !== prev.qText
+      ) {
+        if ((state.last_event || "").includes("trocada") || (state.last_event || "").includes("Pulou")) {
+          if (typeof FX.swoosh === "function") FX.swoosh();
+        } else if (state.last_answer_reveal?.ok) {
+          FX.revealOk();
+        }
+      }
+    } catch (err) {
+      console.error("AcerteOuCaia FX error:", err);
     }
   },
 
@@ -317,7 +339,12 @@ window.AcerteOuCaiaGameView = {
     container.innerHTML = `
       <div class="aoc-layout ${isScreen ? "is-screen" : ""}">
         ${hudHtml}
-        <div class="aoc-event-strip mono">${window.escapeHtml(state.last_event || "")}</div>
+        <div class="aoc-event-strip mono" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span>${window.escapeHtml(state.last_event || "")}</span>
+          <button type="button" id="btn-aoc-music" class="btn ${window._aocMusicEnabled ? "btn-yellow" : "btn-ghost"} btn-sm" style="flex-shrink:0;" title="Música de tensão">
+            ${window._aocMusicEnabled ? "🎵 Música" : "🔇 Música"}
+          </button>
+        </div>
         ${mainStageHtml}
         <div class="cyber-panel">
           <span class="eyebrow mono">PALCO • PLATAFORMAS</span>
@@ -328,16 +355,36 @@ window.AcerteOuCaiaGameView = {
       </div>
     `;
 
-    // Start live synchronized countdown timer if active
+    // Start live synchronized countdown timer + accelerating tension music if active
     if ((state.phase === "duel" || state.phase === "final_challenge") && state.timer_ends_at) {
       const clockOffset = Date.now() / 1000 - (state.server_now || Date.now() / 1000);
+      const totalDur = Math.max(
+        1,
+        (state.timer_ends_at - (state.timer_started_at || state.timer_ends_at - (state.duration || 30)))
+      );
       const timerEl = container.querySelector("#aoc-timer");
       let lastBeepSec = null;
+      let zeroPlayed = false;
+
+      const getRemaining = () => {
+        const nowServer = Date.now() / 1000 - clockOffset;
+        return Math.max(0, state.timer_ends_at - nowServer);
+      };
+
+      if (
+        window._aocMusicEnabled &&
+        window.MangueFX &&
+        typeof window.MangueFX.startTensionMusic === "function"
+      ) {
+        window.MangueFX.startTensionMusic(() => {
+          const rem = getRemaining();
+          return Math.max(0, Math.min(1, 1 - rem / totalDur));
+        });
+      }
 
       const tick = () => {
         if (!timerEl) return;
-        const nowServer = Date.now() / 1000 - clockOffset;
-        const rem = Math.max(0, state.timer_ends_at - nowServer);
+        const rem = getRemaining();
         const ceilRem = Math.ceil(rem);
         timerEl.textContent = this._formatTime(rem);
         timerEl.classList.toggle("is-urgent", ceilRem <= 5);
@@ -347,6 +394,10 @@ window.AcerteOuCaiaGameView = {
         }
         if (rem <= 0) {
           timerEl.textContent = "0s ⏰";
+          if (!zeroPlayed) {
+            zeroPlayed = true;
+            if (window.MangueFX) window.MangueFX.revealErr();
+          }
           this._clearTimer();
         }
       };
@@ -355,6 +406,10 @@ window.AcerteOuCaiaGameView = {
     }
 
     // Bindings
+    container.querySelector("#btn-aoc-music")?.addEventListener("click", () => {
+      window._aocMusicEnabled = !window._aocMusicEnabled;
+      this.render(container, data, send);
+    });
     container.querySelectorAll("[data-aoc-pick]").forEach((btn) => {
       btn.addEventListener("click", () => {
         send({

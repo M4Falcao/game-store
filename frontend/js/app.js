@@ -292,6 +292,12 @@
   }
 
   function closeRoomWs(sendLeave = false) {
+    if (window.AcerteOuCaiaGameView && typeof window.AcerteOuCaiaGameView._clearTimer === "function") {
+      window.AcerteOuCaiaGameView._clearTimer();
+    }
+    if (window.MangueFX && typeof window.MangueFX.stopTensionMusic === "function") {
+      window.MangueFX.stopTensionMusic();
+    }
     if (state.roomReconnectTimer) {
       clearTimeout(state.roomReconnectTimer);
       state.roomReconnectTimer = null;
