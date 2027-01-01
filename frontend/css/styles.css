@@ -3265,3 +3265,654 @@ h1, h2, h3, h4 {
   25% { transform: translateX(-10px); }
   75% { transform: translateX(10px); }
 }
+
+/* ============================================================================
+   HANABI — Cooperative Fireworks Card Game
+   ============================================================================ */
+
+.hanabi-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hanabi-hud {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.hanabi-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+
+.hanabi-stat strong {
+  font-size: 1.05rem;
+}
+
+.hanabi-turn-strip {
+  border: var(--border-w) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-sm);
+  padding: 10px 14px;
+}
+
+.hanabi-turn-strip.is-my-turn {
+  background: var(--yellow-soft);
+}
+
+.hanabi-turn-who {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hanabi-last-event {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.hanabi-finish-banner {
+  text-align: center;
+}
+
+.hanabi-finish-banner.is-win {
+  background: var(--green-soft);
+}
+
+.hanabi-finish-banner.is-fail {
+  background: var(--red-soft);
+}
+
+.hanabi-stacks-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.hanabi-stacks-grid.six {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.hanabi-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border: var(--border-w) solid var(--ink);
+  border-radius: 10px;
+  background: var(--h-bg);
+  color: var(--h-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.hanabi-stack.complete {
+  box-shadow: 0 0 0 3px var(--yellow-fill), var(--shadow-md);
+}
+
+.hanabi-stack-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  opacity: 0.85;
+}
+
+.hanabi-stack-num {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.hanabi-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.hanabi-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  opacity: 0.35;
+}
+
+.hanabi-pip.on {
+  background: currentColor;
+  opacity: 1;
+}
+
+.hanabi-player-panel.is-active-turn,
+.hanabi-my-hand.is-active-turn {
+  box-shadow: 0 0 0 3px var(--yellow-fill), var(--shadow-md);
+}
+
+.hanabi-player-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.hanabi-hand-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+  gap: 8px;
+}
+
+.hanabi-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88px;
+  padding: 8px 4px;
+  border: var(--border-w) solid var(--ink);
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-display);
+  cursor: default;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.hanabi-card.is-clickable {
+  cursor: pointer;
+}
+
+.hanabi-card.is-clickable:active,
+.hanabi-card.is-selected {
+  transform: translateY(-5px);
+  box-shadow: 0 0 0 3px var(--yellow-fill), var(--shadow-md);
+}
+
+.hanabi-card.is-touched {
+  outline: 3px solid var(--cyan-bright);
+  outline-offset: 2px;
+}
+
+.hanabi-touched-badge {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  background: var(--yellow-fill);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  padding: 1px 4px;
+  line-height: 1.1;
+}
+
+.hanabi-card-num {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+  margin-top: 6px;
+}
+
+.hanabi-card-known {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(20, 20, 26, 0.14);
+  border-radius: 6px;
+  padding: 2px 5px;
+  width: 100%;
+  min-height: 20px;
+}
+
+.hanabi-known-tag {
+  font-family: var(--font-mono);
+}
+
+.hanabi-unknown-dot {
+  opacity: 0.5;
+}
+
+.hanabi-action-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.hanabi-allies-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.hanabi-screen-hands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.hanabi-clue-picker {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 2px dashed var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hanabi-clue-picker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.hanabi-clue-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hanabi-clue-btn {
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  padding: 7px 11px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 2px 2px 0px var(--ink);
+}
+
+.hanabi-clue-num {
+  background: var(--bg-panel);
+  color: var(--ink);
+}
+
+.hanabi-disc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.hanabi-disc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hanabi-disc-color {
+  min-width: 78px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.hanabi-disc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.hanabi-disc-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.hanabi-layout.is-screen .hanabi-stack-num {
+  font-size: 2.6rem;
+}
+
+.hanabi-layout.is-screen .hanabi-stat strong {
+  font-size: 1.35rem;
+}
+
+@media (max-width: 600px) {
+  .hanabi-hud {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .hanabi-stacks-grid.six {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .hanabi-action-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+   ACERTE OU CAIA! — TV Quiz Duel Game Show
+   ============================================================================ */
+
+.aoc-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.aoc-hud {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.aoc-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+
+.aoc-stat strong {
+  font-size: 1.05rem;
+}
+
+.aoc-event-strip {
+  border: var(--border-w) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-sm);
+  padding: 9px 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.aoc-stage-card {
+  text-align: center;
+}
+
+.aoc-stage-card.is-highlight {
+  background: var(--yellow-soft);
+}
+
+.aoc-stage-card.is-win {
+  background: var(--green-soft);
+}
+
+.aoc-stage-card.is-fail {
+  background: var(--red-soft);
+}
+
+.aoc-question-card.is-my-turn {
+  box-shadow: 0 0 0 3px var(--yellow-fill), var(--shadow-md);
+}
+
+.aoc-q-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.aoc-timer {
+  font-size: 1.9rem;
+  font-weight: 800;
+  padding: 4px 12px;
+  border: var(--border-w) solid var(--ink);
+  border-radius: 10px;
+  background: var(--yellow-fill);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  line-height: 1.1;
+}
+
+.aoc-timer.is-urgent {
+  background: var(--red-fill);
+  color: #ffffff;
+  animation: boomShake 0.45s ease-in-out infinite;
+}
+
+.aoc-who-answers {
+  margin-top: 10px;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.aoc-q-text {
+  margin-top: 10px;
+  font-size: 1.45rem;
+  line-height: 1.25;
+}
+
+.aoc-tiles-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin: 18px 0 12px;
+}
+
+.aoc-word {
+  display: inline-flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.aoc-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 42px;
+  border: var(--border-w) solid var(--ink);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 800;
+  box-shadow: 2px 2px 0px var(--ink);
+}
+
+.aoc-tile.is-revealed {
+  background: var(--yellow-fill);
+  color: var(--ink);
+}
+
+.aoc-tile.is-blank {
+  background: var(--bg-elevated);
+  color: var(--ink);
+}
+
+.aoc-last-reveal {
+  margin-top: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 2px solid var(--ink);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.aoc-last-reveal.ok {
+  background: var(--green-soft);
+}
+
+.aoc-last-reveal.bad {
+  background: var(--red-soft);
+}
+
+.aoc-presenter-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 2px dashed var(--ink);
+}
+
+.aoc-secret-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 12px;
+  border: var(--border-w) solid var(--ink);
+  border-radius: 10px;
+  background: var(--purple-soft);
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 12px;
+}
+
+.aoc-secret-answer {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.aoc-presenter-actions,
+.aoc-offer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.aoc-answering-banner {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: var(--border-w) solid var(--ink);
+  border-radius: 10px;
+  background: var(--yellow-soft);
+  font-weight: 700;
+  text-align: center;
+}
+
+.aoc-coin-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.aoc-coin-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 110px;
+  padding: 14px;
+  border: var(--border-w) solid var(--ink);
+  border-radius: 14px;
+  background: var(--yellow-fill);
+  color: var(--ink);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  font-family: var(--font-display);
+}
+
+.aoc-coin-btn strong {
+  font-size: 1.3rem;
+}
+
+.aoc-coin-btn.is-picked {
+  background: var(--green-fill);
+  box-shadow: 0 0 0 3px var(--ink), var(--shadow-md);
+}
+
+.aoc-coin-btn:disabled {
+  opacity: 0.85;
+  cursor: default;
+}
+
+.aoc-platforms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.aoc-platform {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px 8px;
+  border: var(--border-w) solid var(--ink);
+  border-radius: 12px;
+  background: var(--bg-panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  cursor: default;
+}
+
+.aoc-platform.is-clickable {
+  cursor: pointer;
+  background: var(--cyan-soft);
+}
+
+.aoc-platform.is-clickable:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+.aoc-platform.is-leader {
+  background: var(--yellow-soft);
+}
+
+.aoc-platform.is-challenger {
+  background: var(--pink-soft);
+}
+
+.aoc-platform.is-answering {
+  box-shadow: 0 0 0 3px var(--yellow-fill), var(--shadow-md);
+}
+
+.aoc-platform.is-out {
+  background: var(--bg-elevated);
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.aoc-plat-avatar {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.aoc-plat-name {
+  font-size: 0.9rem;
+  word-break: break-word;
+}
+
+.aoc-layout.is-screen .aoc-q-text {
+  font-size: 2.1rem;
+}
+
+.aoc-layout.is-screen .aoc-tile {
+  width: 48px;
+  height: 58px;
+  font-size: 1.8rem;
+}
+
+.aoc-layout.is-screen .aoc-timer {
+  font-size: 2.8rem;
+  padding: 6px 18px;
+}
+
+@media (max-width: 600px) {
+  .aoc-presenter-actions,
+  .aoc-offer-actions {
+    grid-template-columns: 1fr;
+  }
+  .aoc-tile {
+    width: 28px;
+    height: 36px;
+    font-size: 1.05rem;
+  }
+}

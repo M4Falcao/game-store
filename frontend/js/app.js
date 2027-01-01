@@ -189,11 +189,13 @@
   function renderHubGames(games) {
     const grid = document.getElementById("games-grid");
     const themeByGame = {
+      acerte_ou_caia: { accent: "game-accent-orange", btn: "btn-yellow" },
       ito: { accent: "game-accent-yellow", btn: "btn-primary" },
       resistance: { accent: "game-accent-pink", btn: "btn-pink" },
       sintonia: { accent: "game-accent-blue", btn: "btn-blue" },
       artista_falso: { accent: "game-accent-purple", btn: "btn-purple" },
       flip7: { accent: "game-accent-green", btn: "btn-green" },
+      hanabi: { accent: "game-accent-purple", btn: "btn-purple" },
       imagem_acao: { accent: "game-accent-yellow", btn: "btn-primary" },
       onde_estamos: { accent: "game-accent-pink", btn: "btn-pink" },
       parlamento: { accent: "game-accent-pink", btn: "btn-pink" },
@@ -354,6 +356,10 @@
       window.PlacarGameView.render(stage, data, sendRoomMsg);
     } else if (room.game.game_type === "caixa_mesa") {
       window.CaixaMesaGameView.render(stage, data, sendRoomMsg);
+    } else if (room.game.game_type === "hanabi") {
+      window.HanabiGameView.render(stage, data, sendRoomMsg);
+    } else if (room.game.game_type === "acerte_ou_caia") {
+      window.AcerteOuCaiaGameView.render(stage, data, sendRoomMsg);
     }
   }
 

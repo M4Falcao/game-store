@@ -9,10 +9,12 @@ from fastapi.testclient import TestClient
 _TMP_DIR = tempfile.TemporaryDirectory()
 os.environ["GAME_STORE_DB_URL"] = f"sqlite+aiosqlite:///{Path(_TMP_DIR.name) / 'test_game_store.db'}"
 
+from backend.games.acerte_ou_caia import AcerteOuCaiaGame
 from backend.games.artista_falso import ArtistaFalsoGame
 from backend.games.base import GameError
 from backend.games.caixa_mesa import CaixaMesaGame
 from backend.games.flip7 import Flip7Game, calculate_hand_score
+from backend.games.hanabi import HanabiGame
 from backend.games.imagem_acao import ImagemAcaoGame
 from backend.games.ito import ItoGame
 from backend.games.onde_estamos import OndeEstamosGame
@@ -629,18 +631,216 @@ def test_sueca_rings_kings_cup_full_deck_and_fourth_king():
 # 6. API, AUTH, QR, PUBLIC URL, WEBSOCKET & SQLITE PERSISTENCE TESTS
 # =============================================================================
 
+def test_hanabi_full_simulation_visibility_clues_fuses_and_endgame():
+    game = HanabiGame()
+
+    # 3 players -> 5 cards each; 6-color rainbow option -> 60 cards total (45 left in deck)
+    st3 = game.create_initial_state(make_players(3), options={"rainbow": True})
+    assert len(st3["colors"]) == 6
+    assert all(len(st3["hands"][p["id"]]) == 5 for p in st3["players"])
+    assert len(st3["deck"]) == 45
+
+    # 4 players -> 4 cards each, 5 colors (50 cards -> 34 left in deck)
+    state = game.create_initial_state(make_players(4))
+    assert len(state["colors"]) == 5
+    assert all(len(state["hands"][p["id"]]) == 4 for p in state["players"])
+    assert len(state["deck"]) == 34
+    assert state["clues"] == 8
+    assert state["fuses"] == 3
+
+    curr = state["players"][state["turn_index"]]["id"]
+    other = [p["id"] for p in state["players"] if p["id"] != curr][0]
+
+    # Visibility: player hides own hand, sees ally hand; screen/spectator hides all hands
+    cv_curr = game.get_client_state(state, curr)
+    assert all(c["hidden"] and c["color"] is None and c["number"] is None for c in cv_curr["hands"][curr])
+    assert all((not c["hidden"]) and c["color"] is not None and c["number"] is not None for c in cv_curr["hands"][other])
+
+    cv_screen = game.get_client_state(state, "tv-screen-id")
+    for pid in cv_screen["hands"]:
+        assert all(c["hidden"] and c["color"] is None and c["number"] is None for c in cv_screen["hands"][pid])
+
+    # Cannot discard when clues == 8
+    with pytest.raises(GameError):
+        game.handle_action(state, curr, True, "discard_card", {"card_index": 0})
+
+    # Give valid color clue to other player
+    target_card = state["hands"][other][0]
+    state, status = game.handle_action(
+        state,
+        curr,
+        False,
+        "give_clue",
+        {"target_player_id": other, "clue_type": "color", "clue_value": target_card["color"]},
+    )
+    assert status == "in_progress"
+    assert state["clues"] == 7
+    assert state["hands"][other][0]["known_color"] == target_card["color"]
+
+    # Reject clue matching 0 cards
+    curr2 = state["players"][state["turn_index"]]["id"]
+    other2 = [p["id"] for p in state["players"] if p["id"] != curr2][0]
+    present_nums = {c["number"] for c in state["hands"][other2]}
+    missing_nums = [n for n in (1, 2, 3, 4, 5) if n not in present_nums]
+    if missing_nums:
+        with pytest.raises(GameError):
+            game.handle_action(
+                state,
+                curr2,
+                False,
+                "give_clue",
+                {"target_player_id": other2, "clue_type": "number", "clue_value": missing_nums[0]},
+            )
+
+    # Discard recovers +1 clue (back to 8)
+    state, status = game.handle_action(state, curr2, False, "discard_card", {"card_index": 0})
+    assert status == "in_progress"
+    assert state["clues"] == 8
+    assert len(state["discard"]) == 1
+
+    # Deterministic play_card: force a playable 1 and a playable 5 (recovering clue)
+    curr3 = state["players"][state["turn_index"]]["id"]
+    state["clues"] = 6
+    state["hands"][curr3][0] = {"id": 901, "color": "red", "number": 1, "known_color": None, "known_number": None}
+    state, status = game.handle_action(state, curr3, False, "play_card", {"card_index": 0})
+    assert status == "in_progress"
+    assert state["stacks"]["red"] == 1
+
+    # Playing a 5 on stack 4 recovers +1 clue
+    curr4 = state["players"][state["turn_index"]]["id"]
+    state["stacks"]["red"] = 4
+    state["hands"][curr4][0] = {"id": 902, "color": "red", "number": 5, "known_color": None, "known_number": None}
+    state, status = game.handle_action(state, curr4, False, "play_card", {"card_index": 0})
+    assert status == "in_progress"
+    assert state["stacks"]["red"] == 5
+    assert state["clues"] == 7
+
+    # 3 wrong plays trigger explosion (score = 0)
+    for step in range(3):
+        c_pid = state["players"][state["turn_index"]]["id"]
+        state["hands"][c_pid][0] = {"id": 910 + step, "color": "blue", "number": 5, "known_color": None, "known_number": None}
+        state, status = game.handle_action(state, c_pid, False, "play_card", {"card_index": 0})
+    assert status == "finished"
+    assert state["phase"] == "finished"
+    assert state["result"] == "exploded"
+    cv_end = game.get_client_state(state, curr)
+    assert cv_end["score"] == 0
+    assert all(not c["hidden"] for c in cv_end["hands"][curr])
+
+    # Only host can start new_round
+    with pytest.raises(GameError):
+        game.handle_action(state, curr, False, "new_round", {})
+    state, status = game.handle_action(state, curr, True, "new_round", {})
+    assert status == "in_progress"
+    assert state["round_number"] == 2
+    assert state["fuses"] == 3
+
+
+def test_acerte_ou_caia_full_flow_presenter_and_final_challenge():
+    game = AcerteOuCaiaGame()
+    state = game.create_initial_state(make_players(4), options={"duration": 30})
+
+    assert state["phase"] == "choose_opponent"
+    assert state["duration"] == 30
+    assert "lives" not in state  # No leader lives rule
+
+    leader = state["leader_id"]
+    others = [p["id"] for p in state["players"] if p["id"] != leader]
+    opp1, opp2, opp3 = others
+
+    # Leader picks first opponent
+    state, status = game.handle_action(state, leader, False, "choose_opponent", {"target_player_id": opp1})
+    assert status == "in_progress"
+    assert state["phase"] == "duel"
+    assert state["active_player_id"] == leader
+
+    # Everyone sees the question & masked letters; active player does NOT see secret_answer
+    cv_active = game.get_client_state(state, leader)
+    cv_presenter = game.get_client_state(state, opp2)
+    assert cv_active["current_question"]["question"] == cv_presenter["current_question"]["question"]
+    assert cv_active["current_question"]["masked"] == cv_presenter["current_question"]["masked"]
+    assert cv_active["secret_answer"] is None
+    assert cv_presenter["secret_answer"] == state["current_question"]["answer"]
+
+    # Active player cannot validate their own answer
+    with pytest.raises(GameError):
+        game.handle_action(state, leader, True, "mark_correct", {})
+
+    # Presenter marks leader correct -> turn switches to opp1
+    state, _ = game.handle_action(state, opp2, False, "mark_correct", {})
+    assert state["active_player_id"] == opp1
+
+    # Presenter marks opp1 fall -> opp1 eliminated, leader picks coin
+    state, _ = game.handle_action(state, opp2, False, "mark_fall", {})
+    assert opp1 in state["eliminated_ids"]
+    assert state["phase"] == "coin_pick"
+
+    # Force deterministic cash coin and pick side A
+    state["coin"]["A"] = {"kind": "cash", "value": 20000, "label": "+R$ 20.000"}
+    state, _ = game.handle_action(state, leader, False, "pick_coin", {"side": "A"})
+    assert state["phase"] == "coin_result"
+    assert state["pot"] == 20000
+
+    state, _ = game.handle_action(state, leader, False, "continue_after_coin", {})
+    assert state["phase"] == "choose_opponent"
+
+    # Duel 2: leader challenges opp2 and leader falls -> opp2 becomes new leader, pot resets to 0
+    state, _ = game.handle_action(state, leader, False, "choose_opponent", {"target_player_id": opp2})
+    state, _ = game.handle_action(state, opp3, False, "mark_fall", {})
+    assert leader in state["eliminated_ids"]
+    assert state["leader_id"] == opp2
+    assert state["pot"] == 0
+    assert state["phase"] == "choose_opponent"
+
+    # Duel 3: opp2 challenges opp3, opp2 gets it right, opp3 falls -> coin -> final_offer
+    state, _ = game.handle_action(state, opp2, False, "choose_opponent", {"target_player_id": opp3})
+    state, _ = game.handle_action(state, leader, True, "mark_correct", {})
+    state, _ = game.handle_action(state, leader, True, "mark_fall", {})
+    assert state["phase"] == "coin_pick"
+    state["coin"]["B"] = {"kind": "cash", "value": 30000, "label": "+R$ 30.000"}
+    state, _ = game.handle_action(state, opp2, False, "pick_coin", {"side": "B"})
+    state, _ = game.handle_action(state, opp2, False, "continue_after_coin", {})
+    assert state["phase"] == "final_offer"
+    assert state["pot"] == 30000
+
+    # Branch A: taking half finishes with 15000
+    st_half, status_half = game.handle_action(state, opp2, False, "take_half", {})
+    assert status_half == "finished"
+    assert st_half["final_prize"] == 15000
+    assert st_half["outcome"] == "took_half"
+
+    # Branch B: Final Challenge (10 questions in 2 min) with pass + 10 correct -> doubles to 60000
+    state, _ = game.handle_action(state, opp2, False, "start_final", {})
+    assert state["phase"] == "final_challenge"
+    first_q = state["current_question"]["question"]
+    state, _ = game.handle_action(state, leader, True, "pass_final_question", {})
+    assert state["current_question"]["question"] != first_q
+
+    for i in range(10):
+        state, status = game.handle_action(state, leader, True, "mark_correct", {})
+        if i < 9:
+            assert status == "in_progress"
+        else:
+            assert status == "finished"
+            assert state["outcome"] == "won_final"
+            assert state["final_prize"] == 60000
+            assert state["winner_id"] == opp2
+
+
 def test_api_catalog_qr_and_login_persistence():
     with TestClient(app) as client:
-        # All 6 games registered in catalog
+        # All games registered in catalog
         games_res = client.get("/api/games")
         assert games_res.status_code == 200
         game_types = {g["game_type"] for g in games_res.json()["games"]}
         assert game_types == {
+            "acerte_ou_caia",
             "ito",
             "resistance",
             "sintonia",
             "artista_falso",
             "flip7",
+            "hanabi",
             "imagem_acao",
             "onde_estamos",
             "parlamento",

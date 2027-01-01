@@ -114,6 +114,29 @@ window.LobbyView = {
         `
         : "";
 
+    if (window._hanabiRainbow === undefined) window._hanabiRainbow = false;
+    const hanabiOptionsSelector =
+      you.is_host && game.game_type === "hanabi"
+        ? `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+            <button type="button" class="btn ${!window._hanabiRainbow ? "btn-primary" : "btn-ghost"} btn-sm" data-hanabi-rainbow="false">5 CORES (25 PTS)</button>
+            <button type="button" class="btn ${window._hanabiRainbow ? "btn-purple" : "btn-ghost"} btn-sm" data-hanabi-rainbow="true">+ 6ª COR (30 PTS)</button>
+          </div>
+        `
+        : "";
+
+    if (window._aocDuration === undefined) window._aocDuration = 30;
+    const aocOptionsSelector =
+      you.is_host && game.game_type === "acerte_ou_caia"
+        ? `
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
+            <button type="button" class="btn ${window._aocDuration === 20 ? "btn-yellow" : "btn-ghost"} btn-sm" data-aoc-dur="20">20 SEG</button>
+            <button type="button" class="btn ${window._aocDuration === 30 ? "btn-yellow" : "btn-ghost"} btn-sm" data-aoc-dur="30">30 SEG</button>
+            <button type="button" class="btn ${window._aocDuration === 45 ? "btn-yellow" : "btn-ghost"} btn-sm" data-aoc-dur="45">45 SEG</button>
+          </div>
+        `
+        : "";
+
     container.innerHTML = `
       <div class="lobby-grid">
         <div class="cyber-panel ${accentClass}">
@@ -142,6 +165,8 @@ window.LobbyView = {
             ${sintoniaModeSelector}
             ${flip7OptionsSelector}
             ${imagemAcaoOptionsSelector}
+            ${hanabiOptionsSelector}
+            ${aocOptionsSelector}
             ${
               you.is_host
                 ? `<button id="btn-start-match" class="btn ${
@@ -192,6 +217,20 @@ window.LobbyView = {
       });
     });
 
+    container.querySelectorAll("[data-hanabi-rainbow]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window._hanabiRainbow = btn.dataset.hanabiRainbow === "true";
+        this.render(container, data, send);
+      });
+    });
+
+    container.querySelectorAll("[data-aoc-dur]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window._aocDuration = Number(btn.dataset.aocDur);
+        this.render(container, data, send);
+      });
+    });
+
     container.querySelector("#btn-toggle-screen")?.addEventListener("click", () => {
       send({ type: "toggle_screen" });
     });
@@ -210,6 +249,14 @@ window.LobbyView = {
           mode: window._iaMode,
           duration: window._iaDuration,
           target_score: window._iaTarget,
+        };
+      } else if (game.game_type === "hanabi") {
+        options = {
+          rainbow: Boolean(window._hanabiRainbow),
+        };
+      } else if (game.game_type === "acerte_ou_caia") {
+        options = {
+          duration: Number(window._aocDuration || 30),
         };
       }
       send({ type: "start_match", options });
