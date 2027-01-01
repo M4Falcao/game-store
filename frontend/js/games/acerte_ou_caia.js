@@ -235,14 +235,22 @@ window.AcerteOuCaiaGameView = {
           ? `<div class="aoc-answering-banner">🎤 É A SUA VEZ! Fale a resposta em voz alta antes do tempo zerar!</div>`
           : "";
 
+      const diffBadgeMap = {
+        facil: { cls: "badge-green", label: "🟢 FÁCIL" },
+        medio: { cls: "badge-yellow", label: "🟡 MÉDIO" },
+        dificil: { cls: "badge-red", label: "🔴 DIFÍCIL" },
+      };
+      const diffBadge = diffBadgeMap[q.difficulty] || diffBadgeMap.medio;
+
       mainStageHtml = `
         <div class="cyber-panel aoc-question-card ${isAnswering ? "is-my-turn" : ""}">
           <div class="aoc-q-top">
-            <div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="badge ${diffBadge.cls} mono">${diffBadge.label}</span>
               <span class="badge ${isFinal ? "badge-pink" : "badge-cyan"} mono">
                 ${isFinal ? `🔥 DESAFIO FINAL ${state.final_solved}/${state.final_total}` : window.escapeHtml(q.category || "QUIZ")}
               </span>
-              ${isFinal ? `<span class="badge badge-cyan mono" style="margin-left:6px;">${window.escapeHtml(q.category || "")}</span>` : ""}
+              ${isFinal ? `<span class="badge badge-cyan mono">${window.escapeHtml(q.category || "")}</span>` : ""}
             </div>
             <div class="aoc-timer mono" id="aoc-timer">--</div>
           </div>

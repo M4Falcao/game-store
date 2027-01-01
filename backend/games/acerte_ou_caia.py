@@ -3,138 +3,25 @@ import random
 import time
 from typing import Any
 
+from backend.games.acerte_ou_caia_questions import (
+    EASY_QUESTIONS,
+    HARD_QUESTIONS,
+    MEDIUM_QUESTIONS,
+    QUESTION_BANK,
+)
 from backend.games.base import BaseGame, GameError
 
-# (category, question, answer)
-QUESTION_BANK: list[tuple[str, str, str]] = [
-    # Geografia & Brasil
-    ("Geografia", "Qual é a capital da Austrália?", "CAMBERRA"),
-    ("Geografia", "Qual é o maior deserto quente do mundo?", "SAARA"),
-    ("Geografia", "Em qual país fica a cidade de Machu Picchu?", "PERU"),
-    ("Geografia", "Qual rio corta a cidade de Londres?", "TAMISA"),
-    ("Geografia", "Qual é o menor país do mundo em área?", "VATICANO"),
-    ("Geografia", "Qual oceano banha a costa leste do Brasil?", "ATLANTICO"),
-    ("Geografia", "Qual é a capital do Canadá?", "OTTAWA"),
-    ("Geografia", "Qual cordilheira atravessa a América do Sul?", "ANDES"),
-    ("Geografia", "Em qual continente fica o Egito?", "AFRICA"),
-    ("Geografia", "Qual é a capital do Japão?", "TOQUIO"),
-    ("Geografia", "Qual país tem o formato parecido com uma bota?", "ITALIA"),
-    ("Geografia", "Qual é o maior país do mundo em extensão territorial?", "RUSSIA"),
-    ("Geografia", "Qual é a capital da Argentina?", "BUENOS AIRES"),
-    ("Geografia", "Qual estado brasileiro tem Salvador como capital?", "BAHIA"),
-    ("Geografia", "Qual é o rio mais extenso do Brasil?", "AMAZONAS"),
-    ("Brasil", "Qual cidade brasileira é conhecida como Cidade Maravilhosa?", "RIO DE JANEIRO"),
-    ("Brasil", "Qual estado brasileiro é famoso pelo pão de queijo?", "MINAS GERAIS"),
-    ("Brasil", "Em qual cidade fica o Parque Ibirapuera?", "SAO PAULO"),
-    ("Brasil", "Qual bioma brasileiro é famoso por suas planícies alagadas?", "PANTANAL"),
-    ("Brasil", "Qual é a moeda oficial do Brasil?", "REAL"),
-    ("Brasil", "Qual fruta é a base da bebida tradicional amazônica açaí?", "ACAI"),
-    ("Brasil", "Em qual estado fica a praia de Porto de Galinhas?", "PERNAMBUCO"),
-    ("Brasil", "Qual arquipélago brasileiro é famoso por suas praias preservadas?", "FERNANDO DE NORONHA"),
-    ("Brasil", "Qual prato típico brasileiro leva feijão preto e carne de porco?", "FEIJOADA"),
-    ("Brasil", "Qual festa popular brasileira acontece em junho?", "FESTA JUNINA"),
-    # Ciência & Natureza
-    ("Ciência", "Qual é o planeta mais próximo do Sol?", "MERCURIO"),
-    ("Ciência", "Qual gás os humanos precisam respirar para viver?", "OXIGENIO"),
-    ("Ciência", "Qual é o maior órgão do corpo humano?", "PELE"),
-    ("Ciência", "Qual planeta é conhecido como o Planeta Vermelho?", "MARTE"),
-    ("Ciência", "Qual é o metal líquido à temperatura ambiente?", "MERCURIO"),
-    ("Ciência", "Qual estrela fica no centro do Sistema Solar?", "SOL"),
-    ("Ciência", "Quantos ossos tem aproximadamente o corpo humano adulto? (por extenso: duzentos e ...)", "SEIS"),
-    ("Ciência", "Qual planeta do Sistema Solar é famoso por seus anéis?", "SATURNO"),
-    ("Ciência", "Qual elemento químico tem símbolo Au?", "OURO"),
-    ("Ciência", "Qual processo as plantas usam para produzir alimento com luz solar?", "FOTOSSINTESE"),
-    ("Ciência", "Qual órgão do corpo humano bombeia o sangue?", "CORACAO"),
-    ("Ciência", "Qual é o maior planeta do Sistema Solar?", "JUPITER"),
-    ("Ciência", "Qual elemento químico tem símbolo Fe?", "FERRO"),
-    ("Ciência", "Qual vitamina é famosa por estar presente na laranja?", "VITAMINA C"),
-    ("Ciência", "Qual é o satélite natural da Terra?", "LUA"),
-    ("Natureza", "Qual é o animal terrestre mais rápido do mundo?", "GUEPARDO"),
-    ("Natureza", "Qual mamífero marinho é o maior animal do planeta?", "BALEIA AZUL"),
-    ("Natureza", "Qual ave não voa e vive principalmente na Antártida?", "PINGUIM"),
-    ("Natureza", "Qual animal é famoso por carregar o filhote numa bolsa?", "CANGURU"),
-    ("Natureza", "Qual inseto produz mel?", "ABELHA"),
-    ("Natureza", "Qual réptil é famoso por mudar de cor para se camuflar?", "CAMALEAO"),
-    ("Natureza", "Qual animal tem o pescoço mais longo do mundo?", "GIRAFA"),
-    ("Natureza", "Qual felino é conhecido como o Rei da Selva?", "LEAO"),
-    ("Natureza", "Qual animal marinho tem oito tentáculos?", "POLVO"),
-    ("Natureza", "Qual ave noturna é símbolo da sabedoria?", "CORUJA"),
-    # História
-    ("História", "Em qual país foram construídas as pirâmides de Gizé?", "EGITO"),
-    ("História", "Quem proclamou a Independência do Brasil em 1822?", "DOM PEDRO"),
-    ("História", "Qual navegador português chegou ao Brasil em 1500?", "CABRAL"),
-    ("História", "Qual muro famoso caiu em Berlim em 1989?", "MURO DE BERLIM"),
-    ("História", "Qual civilização antiga construiu o Coliseu?", "ROMANOS"),
-    ("História", "Qual foi o primeiro presidente civil eleito do Brasil após a ditadura? (sobrenome)", "SARNEY"),
-    ("História", "Qual cientista formulou a Teoria da Relatividade?", "EINSTEIN"),
-    ("História", "Qual pintor italiano pintou a Mona Lisa?", "DA VINCI"),
-    ("História", "Qual navegador liderou a primeira viagem de volta ao mundo? (sobrenome)", "MAGALHAES"),
-    ("História", "Qual inventor brasileiro é considerado o pai da aviação?", "SANTOS DUMONT"),
-    ("História", "Qual rainha egípcia ficou famosa na Antiguidade?", "CLEOPATRA"),
-    ("História", "Qual filósofo grego foi mestre de Platão?", "SOCRATES"),
-    ("História", "Qual embarcação famosa afundou em 1912 após bater em um iceberg?", "TITANIC"),
-    ("História", "Qual astronauta foi o primeiro humano a pisar na Lua? (sobrenome)", "ARMSTRONG"),
-    ("História", "Qual documento assinado em 1888 aboliu a escravidão no Brasil?", "LEI AUREA"),
-    # Cultura Pop, Cinema & TV
-    ("Cinema", "Qual bruxo famoso estuda na escola de Hogwarts?", "HARRY POTTER"),
-    ("Cinema", "Qual filme da Pixar tem os brinquedos Woody e Buzz?", "TOY STORY"),
-    ("Cinema", "Qual ogro verde vive em um pântano no cinema?", "SHREK"),
-    ("Cinema", "Qual herói da Marvel usa um escudo com estrela?", "CAPITAO AMERICA"),
-    ("Cinema", "Qual vilão de Star Wars respira pesado com uma máscara preta?", "DARTH VADER"),
-    ("Cinema", "Qual filme de dinossauros foi dirigido por Steven Spielberg?", "JURASSIC PARK"),
-    ("Cinema", "Qual peixe-palhaço se perde no oceano em um filme da Pixar?", "NEMO"),
-    ("Cinema", "Qual princesa da Disney canta 'Livre Estou'?", "ELSA"),
-    ("Cinema", "Qual herói da DC protege a cidade de Gotham?", "BATMAN"),
-    ("Cinema", "Qual ratinho cozinheiro é protagonista de um filme da Pixar?", "REMY"),
-    ("Cultura Pop", "Qual encanador dos videogames usa boné vermelho?", "MARIO"),
-    ("Cultura Pop", "Qual Pokémon amarelo dá choques elétricos?", "PIKACHU"),
-    ("Cultura Pop", "Qual esponja amarela mora num abacaxi no fundo do mar?", "BOB ESPONJA"),
-    ("Cultura Pop", "Qual família amarela vive na cidade de Springfield?", "SIMPSONS"),
-    ("Cultura Pop", "Qual jogo de blocos permite construir mundos inteiros?", "MINECRAFT"),
-    ("Cultura Pop", "Qual personagem de Mauricio de Sousa tem um coelhinho azul?", "MONICA"),
-    ("Cultura Pop", "Qual rede social é famosa pelos vídeos curtos verticais?", "TIKTOK"),
-    ("Cultura Pop", "Qual série espanhola da Netflix usa macacões vermelhos e máscaras de Dalí?", "LA CASA DE PAPEL"),
-    ("Cultura Pop", "Qual jogo de tabuleiro famoso envolve comprar propriedades e construir hotéis?", "BANCO IMOBILIARIO"),
-    ("Cultura Pop", "Qual herói da Marvel solta teias pelos pulsos?", "HOMEM ARANHA"),
-    # Música
-    ("Música", "Qual cantor brasileiro é conhecido como o Rei da Música?", "ROBERTO CARLOS"),
-    ("Música", "Qual banda britânica tinha John Lennon e Paul McCartney?", "BEATLES"),
-    ("Música", "Qual cantor americano é conhecido como o Rei do Pop?", "MICHAEL JACKSON"),
-    ("Música", "Qual instrumento de cordas é o símbolo do rock?", "GUITARRA"),
-    ("Música", "Qual cantora brasileira canta 'Show das Poderosas'?", "ANITTA"),
-    ("Música", "Qual banda de rock tinha Freddie Mercury como vocalista?", "QUEEN"),
-    ("Música", "Qual ritmo musical nasceu no Rio de Janeiro e domina o Carnaval?", "SAMBA"),
-    ("Música", "Qual instrumento de teclas pretas e brancas tem 88 teclas?", "PIANO"),
-    ("Música", "Qual cantora baiana puxa trios elétricos cantando 'Sorte Grande'?", "IVETE SANGALO"),
-    ("Música", "Qual instrumento de percussão redondo tem platinelas ao redor?", "PANDEIRO"),
-    # Esportes
-    ("Esportes", "Qual jogador brasileiro é conhecido como o Rei do Futebol?", "PELE"),
-    ("Esportes", "Quantos jogadores de cada time entram em campo no futebol? (por extenso)", "ONZE"),
-    ("Esportes", "Qual piloto brasileiro foi tricampeão de Fórmula 1?", "SENNA"),
-    ("Esportes", "Em qual esporte se usa raquete e peteca?", "BADMINTON"),
-    ("Esportes", "Qual país sediou a Copa do Mundo de 2014?", "BRASIL"),
-    ("Esportes", "Qual esporte Michael Jordan revolucionou?", "BASQUETE"),
-    ("Esportes", "Qual arte marcial japonesa usa quimono e faixas coloridas e está nas Olimpíadas?", "JUDO"),
-    ("Esportes", "Qual tenista brasileiro foi tricampeão de Roland Garros?", "GUGA"),
-    ("Esportes", "Em qual esporte o objetivo é derrubar dez pinos com uma bola pesada?", "BOLICHE"),
-    ("Esportes", "Qual jogadora brasileira foi eleita melhor do mundo seis vezes no futebol?", "MARTA"),
-    # Cotidiano & Variedades
-    ("Cotidiano", "Qual bebida quente é feita a partir de grãos torrados e moídos?", "CAFE"),
-    ("Cotidiano", "Qual objeto usamos na cabeça para nos proteger da chuva?", "GUARDA CHUVA"),
-    ("Cotidiano", "Qual fruta amarela tem casca que se descasca facilmente?", "BANANA"),
-    ("Cotidiano", "Qual cor resulta da mistura de azul com amarelo?", "VERDE"),
-    ("Cotidiano", "Qual doce brasileiro é feito de leite condensado, manteiga e chocolate?", "BRIGADEIRO"),
-    ("Cotidiano", "Qual mês do ano tem 28 ou 29 dias?", "FEVEREIRO"),
-    ("Cotidiano", "Qual objeto aponta sempre para o norte magnético?", "BUSSOLA"),
-    ("Cotidiano", "Qual alimento italiano redondo leva massa, molho de tomate e queijo?", "PIZZA"),
-    ("Cotidiano", "Qual peça do xadrez se move em formato de L?", "CAVALO"),
-    ("Cotidiano", "Qual estrela da manhã é na verdade o planeta mais brilhante no céu?", "VENUS"),
-    ("Cotidiano", "Qual eletrodoméstico esquenta comida usando ondas eletromagnéticas?", "MICRO ONDAS"),
-    ("Cotidiano", "Qual fruta vermelha tem sementes do lado de fora?", "MORANGO"),
-    ("Cotidiano", "Qual estação do ano sucede o inverno?", "PRIMAVERA"),
-    ("Cotidiano", "Qual cor resulta da mistura de vermelho com branco?", "ROSA"),
-    ("Cotidiano", "Qual tempero branco vem da água do mar?", "SAL"),
-]
+DIFFICULTY_LABELS = {
+    "facil": "Fácil",
+    "medio": "Médio",
+    "dificil": "Difícil",
+}
+
+DIFFICULTY_REVEAL_RATIO = {
+    "facil": 0.45,
+    "medio": 0.38,
+    "dificil": 0.32,
+}
 
 # Mystery coin pairs: (side_a, side_b)
 # Each side: {"kind": "cash"|"double"|"half"|"bankrupt", "value": int, "label": str}
@@ -170,25 +57,28 @@ COIN_TEMPLATES: list[tuple[dict[str, Any], dict[str, Any]]] = [
 ]
 
 
-def _mask_answer(answer: str) -> str:
-    """Create a TV-style masked hint showing ~35-45% of letters, preserving spaces."""
+def _mask_answer(answer: str, difficulty: str = "medio") -> str:
+    """Create a TV-style masked hint, revealing fewer letters as difficulty increases."""
     chars = list(answer.upper())
     letter_indices = [i for i, ch in enumerate(chars) if ch.isalnum()]
     if not letter_indices:
         return answer.upper()
 
-    reveal_count = max(1, min(len(letter_indices) - 1, round(len(letter_indices) * 0.4)))
+    ratio = DIFFICULTY_REVEAL_RATIO.get(difficulty, 0.38)
+    reveal_count = max(1, min(len(letter_indices) - 1, round(len(letter_indices) * ratio)))
     revealed = set(random.sample(letter_indices, reveal_count))
     return "".join(ch if (not ch.isalnum() or i in revealed) else "_" for i, ch in enumerate(chars))
 
 
-def _make_question_obj(raw: tuple[str, str, str]) -> dict[str, Any]:
+def _make_question_obj(difficulty: str, raw: tuple[str, str, str]) -> dict[str, Any]:
     cat, prompt, answer = raw
     return {
+        "difficulty": difficulty,
+        "difficulty_label": DIFFICULTY_LABELS.get(difficulty, "Médio"),
         "category": cat,
         "question": prompt,
         "answer": answer.upper(),
-        "masked": _mask_answer(answer),
+        "masked": _mask_answer(answer, difficulty=difficulty),
     }
 
 
@@ -202,21 +92,37 @@ class AcerteOuCaiaGame(BaseGame):
     subtitle = "GAME SHOW // DUELOS & ALÇAPÃO"
     description = (
         "Duelos de perguntas com letras reveladas e cronômetro de 30s! "
-        "Sem vidas extras: quem errar cai no buraco. O apresentador valida as respostas faladas."
+        "Dificuldade progressiva (Fácil → Médio → Difícil) e sem vidas extras: errou, cai no buraco."
     )
     min_players = 2
     max_players = 12
     accent_color = "#ff9f1c"
 
-    def _fresh_deck(self) -> list[dict[str, Any]]:
-        items = list(QUESTION_BANK)
-        random.shuffle(items)
-        return [_make_question_obj(q) for q in items]
+    def _build_progressive_deck(self) -> tuple[list[dict[str, Any]], dict[str, int]]:
+        """Build a match deck picking 5..20 random questions per tier, ordered Fácil -> Médio -> Difícil."""
+        easy_n = random.randint(5, 20)
+        med_n = random.randint(5, 20)
+        hard_n = random.randint(5, 20)
+
+        easy_pick = random.sample(EASY_QUESTIONS, min(easy_n, len(EASY_QUESTIONS)))
+        med_pick = random.sample(MEDIUM_QUESTIONS, min(med_n, len(MEDIUM_QUESTIONS)))
+        hard_pick = random.sample(HARD_QUESTIONS, min(hard_n, len(HARD_QUESTIONS)))
+
+        deck = (
+            [_make_question_obj("facil", q) for q in easy_pick]
+            + [_make_question_obj("medio", q) for q in med_pick]
+            + [_make_question_obj("dificil", q) for q in hard_pick]
+        )
+        counts = {"facil": len(easy_pick), "medio": len(med_pick), "dificil": len(hard_pick)}
+        return deck, counts
 
     def _draw_question(self, state: dict[str, Any]) -> dict[str, Any]:
         if not state["question_deck"]:
-            state["question_deck"] = self._fresh_deck()
-        return state["question_deck"].pop()
+            # If a very long match exhausts the initial progressive deck, keep refilling with hard questions
+            hard_refill = list(HARD_QUESTIONS)
+            random.shuffle(hard_refill)
+            state["question_deck"] = [_make_question_obj("dificil", q) for q in hard_refill]
+        return state["question_deck"].pop(0)
 
     def _make_coin(self) -> dict[str, Any]:
         a, b = random.choice(COIN_TEMPLATES)
@@ -244,6 +150,7 @@ class AcerteOuCaiaGame(BaseGame):
         order = [{"id": p["id"], "name": p["name"]} for p in players]
         random.shuffle(order)
         leader_id = order[0]["id"]
+        deck, tier_counts = self._build_progressive_deck()
 
         return {
             "players": order,
@@ -257,7 +164,8 @@ class AcerteOuCaiaGame(BaseGame):
             "pot": 0,
             "final_prize": 0,
             "phase": "choose_opponent",  # choose_opponent | duel | coin_pick | coin_result | final_offer | final_challenge | finished
-            "question_deck": self._fresh_deck(),
+            "question_deck": deck,
+            "tier_counts": tier_counts,
             "current_question": None,
             "last_answer_reveal": None,
             "timer_started_at": None,
@@ -586,6 +494,8 @@ class AcerteOuCaiaGame(BaseGame):
         secret_answer = None
         if current_q:
             public_q = {
+                "difficulty": current_q.get("difficulty", "medio"),
+                "difficulty_label": current_q.get("difficulty_label", "Médio"),
                 "category": current_q["category"],
                 "question": current_q["question"],
                 "masked": current_q["masked"],
@@ -614,6 +524,7 @@ class AcerteOuCaiaGame(BaseGame):
             "pot": state["pot"],
             "final_prize": state["final_prize"],
             "phase": state["phase"],
+            "tier_counts": state.get("tier_counts"),
             "current_question": public_q,
             "secret_answer": secret_answer,
             "last_answer_reveal": state["last_answer_reveal"],

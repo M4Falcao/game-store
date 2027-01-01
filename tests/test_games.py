@@ -827,6 +827,38 @@ def test_acerte_ou_caia_full_flow_presenter_and_final_challenge():
             assert state["winner_id"] == opp2
 
 
+def test_acerte_ou_caia_tiered_bank_and_progressive_deck():
+    from backend.games.acerte_ou_caia_questions import (
+        EASY_QUESTIONS,
+        HARD_QUESTIONS,
+        MEDIUM_QUESTIONS,
+        QUESTION_BANK,
+    )
+
+    assert len(EASY_QUESTIONS) == 75
+    assert len(MEDIUM_QUESTIONS) == 100
+    assert len(HARD_QUESTIONS) >= 125
+    assert len(QUESTION_BANK) >= 300
+    assert len({q for _, _, q, _ in QUESTION_BANK}) == len(QUESTION_BANK)
+
+    game = AcerteOuCaiaGame()
+    state = game.create_initial_state(make_players(4))
+    counts = state["tier_counts"]
+    assert 5 <= counts["facil"] <= 20
+    assert 5 <= counts["medio"] <= 20
+    assert 5 <= counts["dificil"] <= 20
+
+    deck = state["question_deck"]
+    assert len(deck) == counts["facil"] + counts["medio"] + counts["dificil"]
+    diffs = [q["difficulty"] for q in deck]
+    expected_diffs = (
+        ["facil"] * counts["facil"]
+        + ["medio"] * counts["medio"]
+        + ["dificil"] * counts["dificil"]
+    )
+    assert diffs == expected_diffs
+
+
 def test_api_catalog_qr_and_login_persistence():
     with TestClient(app) as client:
         # All games registered in catalog
